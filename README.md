@@ -74,6 +74,18 @@ Name videos the model was not trained on:
 It refuses videos used in training. Add `--save-mistakes` to keep pictures of
 what the model got wrong under `data/runs/eval/`.
 
+## Crop-first experiment
+
+`train_2.py` cuts a square around the tank (using each video's checked tank
+label), shrinks it to 320 pixels and trains on that. `evaluate_2.py` crops the
+same way and judges by the same rule as `evaluate.py`:
+
+    .venv\Scripts\python train_2.py 20261127_09 20261127_1
+    .venv\Scripts\python evaluate_2.py 20261126
+
+These models are saved as `data/runs/crop*`, which `live.py` and `evaluate.py`
+do not pick up.
+
 ## Watch live
 
 Show the camera with the newest model's box drawn on it (press q to quit):
