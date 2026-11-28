@@ -37,29 +37,29 @@ HELP_RULES = [
 ]
 
 
-def cheat_sheet():
+def cheat_sheet(keys=HELP_KEYS, rules=HELP_RULES):
     """An image listing the keys and the labeling rules."""
-    sheet = np.full((480, 520, 3), 255, np.uint8)
+    sheet = np.full((36 * (len(keys) + len(rules)) + 48, 520, 3), 255, np.uint8)
 
     def write(text, x, y):
         cv2.putText(sheet, text, (x, y), cv2.FONT_HERSHEY_SIMPLEX, 0.7,
                     (0, 0, 0), 1, cv2.LINE_AA)
 
     y = 36
-    for key, action in HELP_KEYS:
+    for key, action in keys:
         write(key, 20, y)
         write(action, 140, y)
         y += 36
     cv2.line(sheet, (20, y - 18), (500, y - 18), (160, 160, 160), 1)
     y += 18
-    for rule in HELP_RULES:
+    for rule in rules:
         write(rule, 20, y)
         y += 36
     return sheet
 
 
-def show_cheat_sheet():
-    cv2.imshow(HELP_WINDOW, cheat_sheet())
+def show_cheat_sheet(keys=HELP_KEYS, rules=HELP_RULES):
+    cv2.imshow(HELP_WINDOW, cheat_sheet(keys, rules))
     cv2.moveWindow(HELP_WINDOW, 1300, 0)  # beside the 1280-pixel image
 
 

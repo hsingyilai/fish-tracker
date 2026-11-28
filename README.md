@@ -45,6 +45,17 @@ validation, so the scores printed during training say nothing about new footage.
 
 Ultralytics is licensed under AGPL-3.0.
 
+## Label the tank
+
+Click the six outer corners of the tank, once for each extracted video:
+
+    .venv\Scripts\python label_tank.py
+
+Each video gets `data/tank_labels/<video>.txt`: six lines of `x y`, as fractions
+of the image, in the order top left, top middle, top right, bottom right, bottom
+middle, bottom left. A frame such as `20261127_093209_000060.jpg` belongs to
+`20261127_093209.txt` (see `tank_label_for` in `label_tank.py`).
+
 ## Score the model
 
 Name videos the model was not trained on:
