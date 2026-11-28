@@ -4,8 +4,10 @@
     python evaluate.py 20261126_105333   # one video
     python evaluate.py 20261126 --model data/runs/fish/weights/best.pt
 
-Extract and label the videos first. Add --save-mistakes to keep pictures of what
-the model got wrong, with your label in green and its box in red.
+Each frame is cropped around the tank as in training, and the model's box is
+moved back onto the full frame. The fish counts as found if that box overlaps
+yours by half or more. Add --save-mistakes to keep pictures of what the model got
+wrong, with your label in green and its box in red.
 """
 
 import argparse
@@ -15,8 +17,9 @@ from pathlib import Path
 
 import cv2
 
-from live import newest_model
-from train import RUNS_DIR, TRAINED_ON, label_for, labeled_images
+from tank import crop_image, to_full_frame
+from train import (RUNS_DIR, TRAINED_ON, crop_settings, label_for,
+                   labeled_images, newest_model, window_for)
 
 OUTCOMES = ("found", "missed", "off_target", "quiet", "false_box")
 MISTAKES = ("missed", "off_target", "false_box")
@@ -84,13 +87,13 @@ def main():
     parser.add_argument("videos", nargs="+", help="video names, or how they start")
     parser.add_argument("--model", type=Path, help="default: the newest best.pt")
     parser.add_argument("--conf", type=float, default=0.25, help="confidence cutoff")
-    parser.add_argument("--imgsz", type=int, default=960, help="as used in training")
     parser.add_argument("--save-mistakes", action="store_true")
     args = parser.parse_args()
 
     model_path = args.model or newest_model()
     if not model_path.exists():
         raise SystemExit(f"No model at {model_path}")
+    crop = crop_settings(model_path)
     videos = labeled_images(args.videos)
     used = sorted(set(videos) & trained_videos(model_path))
     if used:
@@ -114,9 +117,12 @@ def main():
             image = cv2.imread(str(path))
             height, width = image.shape[:2]
             truths = read_boxes(label_for(path), width, height)
-            guesses = model.predict(
-                image, imgsz=args.imgsz, conf=args.conf, max_det=1, verbose=False
+            window = window_for(path, width, height, crop["margin"])
+            found = model.predict(
+                crop_image(image, window, crop["size"]), imgsz=crop["size"],
+                conf=args.conf, max_det=1, verbose=False,
             )[0].boxes.xyxy.tolist()
+            guesses = [to_full_frame(box, window, crop["size"]) for box in found]
             outcome = judge(truths, guesses)
             counts[outcome] += 1
             if args.save_mistakes and outcome in MISTAKES:

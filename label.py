@@ -1,4 +1,4 @@
-"""Draw a box around the fish in each image (saved in YOLO format).
+"""Step 2 for new videos: draw a box around the fish in each image (YOLO format).
 
 Drag with the left mouse button to draw a box, then press:
     space  save the box and go to the next image
