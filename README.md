@@ -56,6 +56,15 @@ of the image, in the order top left, top middle, top right, bottom right, bottom
 middle, bottom left. A frame such as `20261127_093209_000060.jpg` belongs to
 `20261127_093209.txt` (see `tank_label_for` in `label_tank.py`).
 
+After labeling a few, let image matching place the rest, then check them:
+
+    .venv\Scripts\python auto_tank.py
+    .venv\Scripts\python check_tank.py
+
+`auto_tank.py` writes `<video>.auto.txt`, meaning unchecked. In `check_tank.py`,
+drag any corner that is off and press space; that saves `<video>.txt` and removes
+the `.auto.txt`. Add `--all` to revisit checked videos.
+
 ## Score the model
 
 Name videos the model was not trained on:

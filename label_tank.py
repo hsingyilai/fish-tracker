@@ -12,6 +12,8 @@ Click the corners in the order the window asks for, then press:
 The camera is still during a video, so one picture (its first extracted image)
 stands for all of them. Each video gets data/tank_labels/<video>.txt: six lines
 of "x y", in the order asked, as fractions of the image width and height.
+A <video>.txt file means you have placed or confirmed those corners yourself;
+auto_tank.py writes its unchecked guesses to <video>.auto.txt instead.
 """
 
 import argparse
@@ -46,12 +48,17 @@ HELP_RULES = [
 
 
 def tank_label_for(frame):
-    """The tank label that goes with an extracted frame or its fish label.
+    """The checked tank label that goes with an extracted frame or its fish label.
 
     20261127_093209_000060.jpg (or .txt) -> data/tank_labels/20261127_093209.txt
     """
     video = Path(frame).stem.rsplit("_", 1)[0]
     return TANK_DIR / f"{video}.txt"
+
+
+def auto_label_for(frame):
+    """Where the unchecked, automatically placed corners for a frame's video go."""
+    return tank_label_for(frame).with_suffix(".auto.txt")
 
 
 def read_corners(path, width, height):
@@ -144,6 +151,7 @@ def main():
 
             if key == ord(" ") and len(points) == len(CORNERS) and in_order(points):
                 target.write_text(to_text(points, width, height))
+                auto_label_for(images[index]).unlink(missing_ok=True)
                 index += 1
                 break
             elif key in (ord("z"), 8) and points:
