@@ -41,14 +41,11 @@ def load_fish(dates, count=None):
     dates: one date or a list of them, such as ["20261126", "20261127"]
     count: how many pictures, spread evenly over all of them; None means all
 
-    Returns four things. N is the number of pictures, and all four list the
-    pictures in the same order:
-        inputs   N x 3 x 320 x 320, values 0 to 1 (colors in blue, green, red order)
-        targets  N x 2, fish center (x, y) as fractions of the picture
-        wanted   N values, one per picture: the index of the grid cell holding the
-                 center. A picture has GRID x GRID = 1600 cells, so an index is
-                 0 to 1599.
-        paths    list of the N picture files
+    Returns four things. N is the number of pictures, and all four list the pictures in the same order:
+        inputs: N x 3 x 320 x 320, values 0 to 1 (colors in blue, green, red order)
+        targets: N x 2, fish center (x, y) as fractions of the picture
+        wanted: N values, one per picture: the index of the grid cell holding the center. A picture has GRID x GRID = 1600 cells, so an index is 0 to 1599.
+        paths: list of the N picture files
     """
     if isinstance(dates, str):
         dates = [dates]
