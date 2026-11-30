@@ -5,7 +5,7 @@ Run from this folder, after train_heatmap.py: python test_heatmap.py
 
 import torch
 
-from dataset import GRID, load_fish
+from dataset import GRID, load_empty, load_fish
 from heatmap import MODEL_FILE, make_model
 
 model = make_model()  # the same network, with random weights
@@ -41,3 +41,16 @@ print(
     " median:",
     baseline.median().item(),
 )
+
+empty_inputs, empty_paths = load_empty("20261129")
+with torch.no_grad():
+    empty_top = model(empty_inputs.cuda()).flatten(1).softmax(dim=1).max(dim=1).values
+fish_top = new_scores.softmax(dim=1).max(dim=1).values.cpu()
+
+for cut in (0.15, 0.25, 0.4):
+    found = ((distance < 20) & (fish_top >= cut)).sum().item()
+    rejected = (empty_top < cut).sum().item()
+    print(
+        f"cut {cut}: fish found {found} of {len(distance)}, "
+        f"empty answered no fish {rejected} of {len(empty_top)}"
+    )

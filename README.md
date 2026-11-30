@@ -120,9 +120,6 @@ in `my_model/my_model_data/`, which is not in git; training again replaces them.
 Runs differ even with a fixed seed, because GPU arithmetic is not exactly
 repeatable.
 
-`validate_heatmap.py` scores 28 November while settings are being adjusted. Take
-that day out of `train_heatmap.py` before relying on it.
-
 To score YOLO in the same way as the own network, from the project folder:
 
     .venv\Scripts\python eval_vs_heatmap.py
@@ -143,7 +140,6 @@ To score YOLO in the same way as the own network, from the project folder:
 | `my_model/dataset.py` | Load crops and answers for PyTorch |
 | `my_model/heatmap.py` | The network's design |
 | `my_model/train_heatmap.py` | Train it and save the weights |
-| `my_model/validate_heatmap.py` | Score the validation day |
 | `my_model/test_heatmap.py` | Score the test day |
 
 Everything under `data/` stays on your computer and is not in git:

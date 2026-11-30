@@ -1,8 +1,9 @@
-"""Load pictures with a fish, ready for training.
+"""Load labeled pictures, ready for training and testing.
 
-    from dataset import load_fish
+    from dataset import load_empty, load_fish
 
     inputs, targets, wanted, paths = load_fish(["20261126", "20261127"], count=10)
+    empty_inputs, empty_paths = load_empty("20261128")  # pictures without a fish
 
 Put your script in this folder and run it from here:
     ../.venv/Scripts/python practice.py
@@ -35,6 +36,43 @@ def load_one(path):
     return tensor, torch.tensor([x, y])
 
 
+def labeled_paths(dates, has_fish, count):
+    """The labeled picture files of those dates that do, or do not, have a fish."""
+    if isinstance(dates, str):
+        dates = [dates]
+    paths = [
+        path
+        for images in labeled_images(dates).values()
+        for path in images
+        # an empty label file means no fish
+        if bool(label_for(path).read_text().strip()) == has_fish
+    ]
+    if not paths:
+        raise ValueError("there are no such pictures on those dates")
+    if count is None:
+        return paths
+    if 0 < count <= len(paths):  # spread evenly over all of them
+        return [paths[i * len(paths) // count] for i in range(count)]
+    raise ValueError(f"count must be 1 to {len(paths)}, or None for all")
+
+
+def load_empty(dates, count=None):
+    """Pictures without a fish, to check whether a model can say "no fish".
+
+    dates and count work as in load_fish. Returns two things, in the same order:
+        inputs: N x 3 x 320 x 320, prepared exactly like those of load_fish
+        paths: list of the N picture files
+    """
+    paths = labeled_paths(dates, has_fish=False, count=count)
+    pictures = []
+    for path in paths:
+        image = cv2.imread(str(path))
+        height, width = image.shape[:2]
+        picture = crop_image(image, window_for(path, width, height), SIZE)
+        pictures.append(torch.from_numpy(picture).permute(2, 0, 1).float() / 255)
+    return torch.stack(pictures), paths
+
+
 def load_fish(dates, count=None):
     """Pictures that have a fish, from the videos of the given dates.
 
@@ -47,21 +85,7 @@ def load_fish(dates, count=None):
         wanted: N values, one per picture: the index of the grid cell holding the center. A picture has GRID x GRID = 1600 cells, so an index is 0 to 1599.
         paths: list of the N picture files
     """
-    if isinstance(dates, str):
-        dates = [dates]
-    with_fish = [
-        path
-        for images in labeled_images(dates).values()
-        for path in images
-        if label_for(path).read_text().strip()  # an empty label file means no fish
-    ]
-    if count is None:
-        paths = with_fish
-    elif 0 < count <= len(with_fish):
-        paths = [with_fish[i * len(with_fish) // count] for i in range(count)]
-    else:
-        raise ValueError(f"count must be 1 to {len(with_fish)}, or None for all")
-
+    paths = labeled_paths(dates, has_fish=True, count=count)
     examples = [load_one(path) for path in paths]
     inputs = torch.stack([picture for picture, target in examples])
     targets = torch.stack([target for picture, target in examples])
