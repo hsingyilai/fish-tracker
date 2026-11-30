@@ -28,8 +28,8 @@ and distances are measured on the 320-pixel tank crop.
 Read these with their limits:
 
 - One fish, one tank, one camera and a single test day.
-- Only images with a fish are scored. The own network cannot yet answer "no
-  fish", so false alarms are not compared.
+- Only images with a fish are scored, so false alarms are not compared. The own
+  network's "no fish" answer (below) was added after this comparison.
 - The own network's learning rate was chosen using 28 November; YOLO ran with its
   default settings. YOLO also trained on images without a fish and varies its
   pictures during training.
@@ -120,6 +120,19 @@ in `my_model/my_model_data/`, which is not in git; training again replaces them.
 Runs differ even with a fixed seed, because GPU arithmetic is not exactly
 repeatable.
 
+**"No fish":** the answer is "no fish" when the probability of the best cell is
+below a cutoff. This needs no extra training, and training still uses only images
+with a fish. The cutoff of 0.4 was chosen by looking at 29 November, so its
+accuracy is not quoted until it is checked on a new day. `test_heatmap.py` also
+prints how several cutoffs treat images with and without a fish.
+
+Show the camera with the own network's answer (a circle at the best cell; q quits,
+t finds the tank again), from the project folder:
+
+    .venv\Scripts\python my_live.py
+
+Nothing is saved. Close `record.py` and other camera apps first.
+
 To score YOLO in the same way as the own network, from the project folder:
 
     .venv\Scripts\python eval_vs_heatmap.py
@@ -137,6 +150,7 @@ To score YOLO in the same way as the own network, from the project folder:
 | `live.py` | Live view with detections |
 | `tank.py` | Shared tank matching and cropping; not run directly |
 | `eval_vs_heatmap.py` | Score YOLO the same way as the own network |
+| `my_live.py` | Live view with the own network |
 | `my_model/dataset.py` | Load crops and answers for PyTorch |
 | `my_model/heatmap.py` | The network's design |
 | `my_model/train_heatmap.py` | Train it and save the weights |
@@ -161,7 +175,7 @@ a day they were not trained on.
 
 Next:
 
-1. Give the own network a "no fish" answer.
+1. Check the "no fish" cutoff on a new day.
 2. Give it the frames before and after, and see whether that helps.
 3. Track position and speed.
 4. Alert on changes from normal behavior.
