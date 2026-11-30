@@ -1,5 +1,11 @@
 """Step 2 for new videos: draw a box around the fish in each image (YOLO format).
 
+    python label.py              # shows the square around the tank, enlarged
+    python label.py --size 800   # a smaller window
+
+Check the tank first (python check_tank.py). Boxes are still saved as fractions
+of the full frame, not of the square shown.
+
 Drag with the left mouse button to draw a box, then press:
     space  save the box and go to the next image
     n      save "no fish in this image"
@@ -11,12 +17,13 @@ A cheat sheet with these keys opens in a second window.
 """
 
 import argparse
-from pathlib import Path
 
 import cv2
 import numpy as np
 
-DATA_DIR = Path(__file__).parent / "data"
+from tank import DATA_DIR, crop_window, read_corners, tank_label_for, to_full_frame
+
+VIEW_SIZE = 960  # width and height of the enlarged tank square on screen
 WINDOW = "Label the fish"
 HELP_WINDOW = "Cheat sheet"
 HELP_KEYS = [
@@ -58,9 +65,9 @@ def cheat_sheet(keys=HELP_KEYS, rules=HELP_RULES):
     return sheet
 
 
-def show_cheat_sheet(keys=HELP_KEYS, rules=HELP_RULES):
+def show_cheat_sheet(keys=HELP_KEYS, rules=HELP_RULES, left=1300):
     cv2.imshow(HELP_WINDOW, cheat_sheet(keys, rules))
-    cv2.moveWindow(HELP_WINDOW, 1300, 0)  # beside the 1280-pixel image
+    cv2.moveWindow(HELP_WINDOW, left, 0)  # beside the picture
 
 
 def to_yolo(corners, width, height):
@@ -80,19 +87,39 @@ def from_yolo(line, width, height):
     """Corners of a saved box, for showing it again."""
     _, cx, cy, w, h = (float(value) for value in line.split())
     return [
-        (round((cx - w / 2) * width), round((cy - h / 2) * height)),
-        (round((cx + w / 2) * width), round((cy + h / 2) * height)),
+        ((cx - w / 2) * width, (cy - h / 2) * height),
+        ((cx + w / 2) * width, (cy + h / 2) * height),
     ]
+
+
+def to_view(corners, window, size):
+    """Corners in full-frame pixels -> where they are on the enlarged square."""
+    left, top, side = window
+    return [
+        (round((x - left) * size / side), round((y - top) * size / side))
+        for x, y in corners
+    ]
+
+
+def to_frame(corners, window, size):
+    """Corners dragged on the enlarged square -> full-frame pixels."""
+    (x1, y1), (x2, y2) = [
+        (min(max(x, 0), size), min(max(y, 0), size)) for x, y in corners
+    ]
+    x1, y1, x2, y2 = to_full_frame((x1, y1, x2, y2), window, size)
+    return [(x1, y1), (x2, y2)]
 
 
 class Box:
     def __init__(self):
-        self.corners = None
+        self.corners = None  # in pixels of the picture on screen
         self.dragging = False
+        self.redrawn = False  # whether you have dragged on this picture
 
     def mouse(self, event, x, y, flags, param):
         if event == cv2.EVENT_LBUTTONDOWN:
             self.corners, self.dragging = [(x, y), (x, y)], True
+            self.redrawn = True
         elif event == cv2.EVENT_MOUSEMOVE and self.dragging:
             self.corners[1] = (x, y)
         elif event == cv2.EVENT_LBUTTONUP and self.dragging:
@@ -100,7 +127,11 @@ class Box:
 
 
 def main():
-    argparse.ArgumentParser(description=__doc__.splitlines()[0]).parse_args()
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--size", type=int, default=VIEW_SIZE,
+                        help="width and height of the picture on screen")
+    args = parser.parse_args()
+    size = args.size
 
     frame_dir = DATA_DIR / "frames"
     label_dir = DATA_DIR / "labels"
@@ -108,6 +139,13 @@ def main():
     images = sorted(frame_dir.glob("*.jpg"))
     if not images:
         raise SystemExit(f"No images found in {frame_dir}")
+    unchecked = sorted(
+        {tank_label_for(p).stem for p in images if not tank_label_for(p).exists()}
+    )
+    if unchecked:
+        raise SystemExit(
+            f"Check the tank first (python check_tank.py): {', '.join(unchecked)}"
+        )
 
     def label_path(image):
         return label_dir / f"{image.stem}.txt"
@@ -119,20 +157,27 @@ def main():
     cv2.namedWindow(WINDOW, cv2.WINDOW_AUTOSIZE)
     cv2.moveWindow(WINDOW, 0, 0)
     cv2.setMouseCallback(WINDOW, box.mouse)
-    show_cheat_sheet()
+    show_cheat_sheet(left=size + 20)
 
     while index < len(images):
         image = cv2.imread(str(images[index]))
         if image is None:
             raise SystemExit(f"Could not read {images[index]}")
         height, width = image.shape[:2]
+        corners = read_corners(tank_label_for(images[index]), width, height)
+        window = crop_window(corners, width, height)
+        left, top, side = window
+        square = cv2.resize(image[top:top + side, left:left + side], (size, size),
+                            interpolation=cv2.INTER_CUBIC)
         target = label_path(images[index])
         saved = target.read_text().strip() if target.exists() else None
-        box.corners = from_yolo(saved, width, height) if saved else None
-        box.dragging = False
+        box.corners = (
+            to_view(from_yolo(saved, width, height), window, size) if saved else None
+        )
+        box.dragging = box.redrawn = False
 
         while True:
-            view = image.copy()
+            view = square.copy()
             if box.corners:
                 cv2.rectangle(view, box.corners[0], box.corners[1], (0, 255, 0), 2)
             status = f"{index + 1}/{len(images)}"
@@ -144,7 +189,10 @@ def main():
             key = cv2.waitKey(20) & 0xFF
 
             if key == ord(" ") and box.corners:
-                line = to_yolo(box.corners, width, height)
+                if saved and not box.redrawn:  # unchanged: leave the file alone
+                    index += 1
+                    break
+                line = to_yolo(to_frame(box.corners, window, size), width, height)
                 if line:
                     target.write_text(line)
                     index += 1
@@ -163,7 +211,7 @@ def main():
                 index = len(images)
                 break
             elif key == ord("h"):
-                show_cheat_sheet()
+                show_cheat_sheet(left=size + 20)
 
     cv2.destroyAllWindows()
     done = sum(label_path(p).exists() for p in images)

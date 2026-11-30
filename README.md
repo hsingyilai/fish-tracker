@@ -74,6 +74,9 @@ move it back into `data/videos/`.
 
        .venv\Scripts\python label.py
 
+   Only the square around the tank is shown, enlarged to 960 pixels (`--size`
+   changes that), so every video needs its tank checked first.
+
 ## Train, score, watch
 
 Train on the videos you name (full names, or how they start):
