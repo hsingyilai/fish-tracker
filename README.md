@@ -168,6 +168,21 @@ Everything under `data/` stays on your computer and is not in git:
 | `runs/` | Trained models |
 | `models/` | The pretrained starting weights |
 
+## Data format
+
+Each labeled image has a text file of the same name in `data/labels/`. The file
+is empty if there is no fish. Otherwise it holds one line of five numbers. From
+left to right:
+
+1. class number (0 = fish, the only class)
+2. box center x, as a fraction of image width (1280 pixels for the webcam)
+3. box center y, as a fraction of image height (720 pixels for the webcam)
+4. box width, as a fraction of image width
+5. box height, as a fraction of image height
+
+The fractions refer to the full frame, not the tank crop. (0, 0) is the top left
+corner, x increases to the right and y increases downward.
+
 ## Plan
 
 Done: record over several days, label a few hundred images, and test detectors on
