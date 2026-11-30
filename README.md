@@ -2,13 +2,37 @@
 
 Track a pet fish on camera and, later, flag changes from its normal behavior.
 
-**Status:** recording, labeling, training, scoring and a live view work. The
-detector looks only at a square cut around the tank. Trained on nine one-minute
-clips from one day and scored on fifteen clips from another day, with the same
-camera setup, it found the fish in 135 of 174 images where it was visible and
-drew a false box in 12 of 66 images without it. Those fifteen clips were also
-looked at when choosing the method, so this is not a final test. Tracking and
+**Status:** recording, labeling, training, scoring and a live view work. There
+are two fish detectors: a fine-tuned YOLO model, and a small network written from
+scratch in PyTorch. Both look only at a square cut around the tank. Tracking and
 behavior alerts are not built yet.
+
+## Results
+
+Both models were trained on recordings from 26 to 28 November 2026 and tested
+once on 29 November, a day used neither for training nor for choosing settings.
+YOLO trained on all 630 labeled images of those three days, and the own network
+on the 429 of them with a fish.
+
+| On 80 test images with a fish | YOLO26 nano | Own network | Fixed guess |
+|---|---|---|---|
+| Within 20 pixels | 77 (96%) | 66 (83%) | 7 (9%) |
+| Median distance, pixels | 1.5 | 4.4 | 49 |
+| Starting point | pretrained | random weights | none |
+| Parameters | about 2.5 million | 23,649 | none |
+
+"Fixed guess" always answers the average fish position of the training images.
+Each model gives one position per image (for YOLO, the center of its surest box),
+and distances are measured on the 320-pixel tank crop.
+
+Read these with their limits:
+
+- One fish, one tank, one camera and a single test day.
+- Only images with a fish are scored. The own network cannot yet answer "no
+  fish", so false alarms are not compared.
+- The own network's learning rate was chosen using 28 November; YOLO ran with its
+  default settings. YOLO also trained on images without a fish and varies its
+  pictures during training.
 
 ## Setup (PowerShell)
 
@@ -75,6 +99,34 @@ tank again):
 
 Nothing is saved. Close `record.py` and other camera apps first.
 
+`train.py`, `evaluate.py` and `live.py` all use the YOLO model.
+
+## Own network (`my_model/`)
+
+The input is the same 320-pixel tank crop. Three blocks of convolution, ReLU and
+max pooling (16, 32 and 64 channels) are followed by a 1x1 convolution that gives
+one score for each cell of a 40 x 40 grid. The highest-scoring cell is the
+answer. Training uses cross-entropy over the 1600 cells, on images with a fish:
+SGD, batches of 16, 100 epochs, learning rate 0.03 and then 0.003 after epoch 70.
+
+Train and test from inside the folder:
+
+    cd my_model
+    ..\.venv\Scripts\python train_heatmap.py
+    ..\.venv\Scripts\python test_heatmap.py
+
+The dates to use are written near the top of each script. The weights are saved
+in `my_model/my_model_data/`, which is not in git; training again replaces them.
+Runs differ even with a fixed seed, because GPU arithmetic is not exactly
+repeatable.
+
+`validate_heatmap.py` scores 28 November while settings are being adjusted. Take
+that day out of `train_heatmap.py` before relying on it.
+
+To score YOLO in the same way as the own network, from the project folder:
+
+    .venv\Scripts\python eval_vs_heatmap.py
+
 ## Files
 
 | Script | What it does |
@@ -87,6 +139,12 @@ Nothing is saved. Close `record.py` and other camera apps first.
 | `evaluate.py` | Score on other videos |
 | `live.py` | Live view with detections |
 | `tank.py` | Shared tank matching and cropping; not run directly |
+| `eval_vs_heatmap.py` | Score YOLO the same way as the own network |
+| `my_model/dataset.py` | Load crops and answers for PyTorch |
+| `my_model/heatmap.py` | The network's design |
+| `my_model/train_heatmap.py` | Train it and save the weights |
+| `my_model/validate_heatmap.py` | Score the validation day |
+| `my_model/test_heatmap.py` | Score the test day |
 
 Everything under `data/` stays on your computer and is not in git:
 
@@ -102,8 +160,12 @@ Everything under `data/` stays on your computer and is not in git:
 
 ## Plan
 
-1. Record clips across several days and lighting conditions.
-2. Label the fish in a few hundred frames.
-3. Fine-tune a small detector; test it on days it was not trained on.
-4. Track position and speed.
-5. Alert on changes from normal behavior.
+Done: record over several days, label a few hundred images, and test detectors on
+a day they were not trained on.
+
+Next:
+
+1. Give the own network a "no fish" answer.
+2. Give it the frames before and after, and see whether that helps.
+3. Track position and speed.
+4. Alert on changes from normal behavior.
