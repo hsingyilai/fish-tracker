@@ -1,0 +1,6 @@
+"""Load pictures, their tank labels and fish labels. Crop and output in a format for training or testing."""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
