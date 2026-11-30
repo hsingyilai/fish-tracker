@@ -13,7 +13,7 @@ model.load_state_dict(torch.load(MODEL_FILE))  # replace them with the trained o
 model = model.cuda()
 model.eval()  # testing mode; makes no difference yet, but will with some layers
 
-new_inputs, new_targets, new_wanted, new_paths = load_fish("20261128")
+new_inputs, new_targets, new_wanted, new_paths = load_fish("20261129")
 print(f"{len(new_inputs)} pictures for testing.")
 
 with torch.no_grad():  # only asking, so no recording
@@ -25,11 +25,19 @@ guess = torch.stack([column, row], dim=1) * 8 + 4  # middle of that cell, in pix
 distance = (guess - new_targets * 320).norm(dim=1)  # how far from your label
 
 print("exact cell:", (best == new_wanted).sum().item())
-print("within 20 pixels:", (distance < 20).sum().item(),
-      " median:", distance.median().item())
+print(
+    "within 20 pixels:",
+    (distance < 20).sum().item(),
+    " median:",
+    distance.median().item(),
+)
 
 # for comparison: always guess the average position of the training pictures
-_, targets, _, _ = load_fish(["20261126", "20261127"])
+_, targets, _, _ = load_fish(["20261126", "20261127", "20261128"])
 baseline = (targets.mean(0) * 320 - new_targets * 320).norm(dim=1)
-print("baseline within 20:", (baseline < 20).sum().item(),
-      " median:", baseline.median().item())
+print(
+    "baseline within 20:",
+    (baseline < 20).sum().item(),
+    " median:",
+    baseline.median().item(),
+)

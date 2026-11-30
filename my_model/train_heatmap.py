@@ -10,7 +10,7 @@ from torch.utils.data import DataLoader, TensorDataset
 from dataset import load_fish
 from heatmap import MODEL_FILE, make_model
 
-inputs, targets, wanted, paths = load_fish(["20261126", "20261127"])
+inputs, targets, wanted, paths = load_fish(["20261126", "20261127", "20261128"])
 print(f"{len(inputs)} pictures for training.")
 
 torch.manual_seed(0)

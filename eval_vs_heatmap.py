@@ -3,7 +3,7 @@
     python eval_vs_heatmap.py                  # the newest YOLO model
     python eval_vs_heatmap.py --model data/runs/fish-2/weights/best.pt
 
-Same pictures (those from 11-28 with a fish), same tank crop and same measures.
+Same pictures (those from 11-29 with a fish), same tank crop and same measures.
 YOLO's box is reduced to its center. Its surest box is taken however low the
 confidence, because the heatmap model has to give an answer for every picture.
 """
@@ -20,8 +20,8 @@ from my_model.dataset import GRID, load_fish
 from tank import MARGIN, crop_image
 from train import SIZE, crop_settings, newest_model, window_for
 
-TRAIN_DAYS = ["20261126", "20261127"]
-TEST_DAY = "20261128"
+TRAIN_DAYS = ["20261126", "20261127", "20261128"]
+TEST_DAY = "20261129"
 
 
 def main():
@@ -35,7 +35,9 @@ def main():
     if TEST_DAY in days:
         raise SystemExit(f"{model_path} was trained on {TEST_DAY}, the test day.")
     if crop["margin"] != MARGIN:
-        raise SystemExit("This model used a different tank crop from the heatmap model.")
+        raise SystemExit(
+            "This model used a different tank crop from the heatmap model."
+        )
     print(f"Model: {model_path}")
     print(f"trained on {', '.join(days)}")
     if days != TRAIN_DAYS:
@@ -74,14 +76,22 @@ def main():
     if not answered.all():
         print("pictures with no box at all:", (~answered).sum().item())
     print("exact cell:", ((best == new_wanted) & answered).sum().item())
-    print("within 20 pixels:", (distance < 20).sum().item(),
-          " median:", distance.median().item())
+    print(
+        "within 20 pixels:",
+        (distance < 20).sum().item(),
+        " median:",
+        distance.median().item(),
+    )
 
     # for comparison: always guess the average position of the training pictures
     _, targets, _, _ = load_fish(TRAIN_DAYS)
     baseline = (targets.mean(0) * SIZE - new_targets * SIZE).norm(dim=1)
-    print("baseline within 20:", (baseline < 20).sum().item(),
-          " median:", baseline.median().item())
+    print(
+        "baseline within 20:",
+        (baseline < 20).sum().item(),
+        " median:",
+        baseline.median().item(),
+    )
 
 
 if __name__ == "__main__":
