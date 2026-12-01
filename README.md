@@ -173,6 +173,13 @@ Everything under `data/` stays on your computer and is not in git:
 
 ## Data format
 
+Videos are stored as YYYYMMDD_HHMMSS.mp4, ex: 20261129_092940.mp4
+Frames are stored as video_framenumber.jpg, ex: 20261129_092940_000060.jpg
+Fish labels are stored as video_framenumber.txt, ex: 20261129_092940_000060.txt
+Tank labels automatically assigned are stored as video.auto.txt, ex: 20261129_092940.auto.txt
+Tank labels checked manually are stored as video.txt, ex: 20261129_092940.txt
+
+
 Each labeled image has a text file of the same name in `data/labels/`. The file
 is empty if there is no fish. Otherwise it holds one line of five numbers. From
 left to right:
