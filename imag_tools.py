@@ -4,9 +4,20 @@ from pathlib import Path
 import cv2
 import argparse
 import numpy as np
+from typing import NamedTuple
 
 
-def crop_by_tank(img_str: str, size: int) -> tuple[np.ndarray, Path, list[int]]:
+class LabelOnGrid(NamedTuple):
+    """Holds the label in a format for processed frame with grid."""
+
+    N: int  # Which grid is the fish, start with 0, counted from left to right then go down.
+    dx: float  # Fish's fractional position from left to right inside the grid.
+    dy: float  # Fish's fractional position from top to bottom inside the grid.
+    width: float  # Width of the labeled box in unit of grid.
+    height: float  # Height of the labeled box in unit of grid.
+
+
+def crop_by_tank(img_str: str, size: int) -> tuple[np.ndarray, list[int]]:
     """Crop the image to a square based on the tank's location with 0.05 of its longer dimension as extra margin, then resize it.
     Args:
         img_str: name of the image file without .jpg.
@@ -14,7 +25,6 @@ def crop_by_tank(img_str: str, size: int) -> tuple[np.ndarray, Path, list[int]]:
 
     Return:
        scal_img: Cropped image with dimension size x size x 3.
-       img_path: Path to the image file specified by img_str.
        crop_range: List of y's and x's denoting the image was cropped to [y_start:y_end, x_start:x_end].
     """
     tank_name = img_str.rsplit("_", 1)[0] + ".txt"
@@ -62,23 +72,17 @@ def crop_by_tank(img_str: str, size: int) -> tuple[np.ndarray, Path, list[int]]:
 
     scal_img = cv2.resize(crop_img, (size, size), interpolation=cv2.INTER_AREA)
 
-    return scal_img, img_path, crop_range
+    return scal_img, crop_range
 
 
-def get_fish_target(
-    img_str: str, crop_range: list[int], grid: int
-) -> tuple[int, list[float]]:
+def get_fish_target(img_str: str, crop_range: list[int], grid: int) -> LabelOnGrid:
     """Split the image into grid x grid regions and gives the training target.
     Args:
         img_str: name of the image file without .jpg. The image must contain the fish.
         crop_range: [y_start, y_end, x_start, x_end], the image was cropped to [y_start: y_end, x_start: x_end]
 
-    Returns:
-        N: Which grid is the fish, start with 0, counted from left to right then go down.
-        dx: Fish's fractional position from left to right inside the grid.
-        dy: Fish's fractional position from top to bottom inside the grid.
-        width: Width of the labeled box in unit of grid.
-        height: Height of the labeled box in unit of grid.
+    Return:
+        LabelOnGrid containing the label in a format for processed frame with grid.
     """
     img_path = Path(__file__).parent / "data" / "frames" / (img_str + ".jpg")
 
@@ -117,7 +121,12 @@ def get_fish_target(
 
     N = grid * row + column
 
-    return N, [dx, dy, width, height]
+    return LabelOnGrid(N, dx, dy, width, height)
+
+
+def load_fish_only(dates: list[str]) -> list[tuple[np.ndarray, LabelOnGrid]]:
+    """Process and return all images from the input dates, also return the training target."""
+    return None
 
 
 if __name__ == "__main__":
@@ -128,13 +137,12 @@ if __name__ == "__main__":
 
     img_str = parser.parse_args().img_str
 
-    crop_img, img_path, crop_range = crop_by_tank(img_str, 320)
+    crop_img, crop_range = crop_by_tank(img_str, 320)
 
     grid = 10
 
-    N, target_box = get_fish_target(img_str, crop_range, grid)
-
-    print(N, target_box)
+    label_on_grid = get_fish_target(img_str, crop_range, grid)
+    print(label_on_grid)
 
     view = cv2.resize(crop_img, (960, 960), interpolation=cv2.INTER_NEAREST)
     step = 960 // grid
