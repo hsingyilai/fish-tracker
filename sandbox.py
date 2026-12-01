@@ -1,4 +1,5 @@
 import numpy as np
 
-a = np.zeros((720, 1280))
-print(a[200:800, 100:700].shape)  # (520, 600), not (600, 600)
+a = np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]])
+
+print(a[0:2, 0:2])

@@ -6,7 +6,7 @@ import argparse
 import numpy as np
 
 
-def crop_by_tank(img_str: str, size: int) -> tuple[np.ndarray, list[int]]:
+def crop_by_tank(img_str: str, size: int) -> tuple[np.ndarray, Path, list[int]]:
     """Crop the image to a square based on the tank's location with 0.05 of its longer dimension as extra margin, then resize it.
     Args:
         img_str: name of the image file without .jpg.
@@ -14,6 +14,7 @@ def crop_by_tank(img_str: str, size: int) -> tuple[np.ndarray, list[int]]:
 
     Return:
        scal_img: Cropped image with dimension size x size x 3.
+       img_path: Path to the image file specified by img_str.
        crop_range: List of y's and x's denoting the image was cropped to [y_start:y_end, x_start:x_end].
     """
     tank_name = img_str.rsplit("_", 1)[0] + ".txt"
@@ -61,7 +62,63 @@ def crop_by_tank(img_str: str, size: int) -> tuple[np.ndarray, list[int]]:
 
     scal_img = cv2.resize(crop_img, (size, size), interpolation=cv2.INTER_AREA)
 
-    return scal_img, crop_range
+    return scal_img, img_path, crop_range
+
+
+def get_fish_target(
+    img_str: str, crop_range: list[int], grid: int
+) -> tuple[int, list[float]]:
+    """Split the image into grid x grid regions and gives the training target.
+    Args:
+        img_str: name of the image file without .jpg. The image must contain the fish.
+        crop_range: [y_start, y_end, x_start, x_end], the image was cropped to [y_start: y_end, x_start: x_end]
+
+    Returns:
+        N: Which grid is the fish, start with 0, counted from left to right then go down.
+        dx: Fish's fractional position from left to right inside the grid.
+        dy: Fish's fractional position from top to bottom inside the grid.
+        width: Width of the labeled box in unit of grid.
+        height: Height of the labeled box in unit of grid.
+    """
+    img_path = Path(__file__).parent / "data" / "frames" / (img_str + ".jpg")
+
+    [full_height, full_width, _] = cv2.imread(
+        img_path
+    ).shape  # full height/width in pixels of the original image
+
+    label_path = Path(__file__).parent / "data" / "labels" / (img_str + ".txt")
+
+    label_cooridnates = label_path.read_text().split()
+    if not label_cooridnates:  # empty label file means no fish
+        raise ValueError(f"No fish in {img_str}.jpg, must use images with fish.")
+
+    [_, x_str, y_str, box_width_str, box_height_str] = label_cooridnates
+    x = float(x_str)
+    y = float(y_str)
+    box_width = float(box_width_str)
+    box_height = float(box_height_str)
+
+    y_start = crop_range[0]
+    y_end = crop_range[1]
+    x_start = crop_range[2]
+    x_end = crop_range[3]
+
+    grid_width = (x_end - x_start) / grid
+
+    # which column in the grid is the label's center
+    column = int((x * full_width - x_start) / grid_width)
+    # which row in the grid is the label's center
+    row = int((y * full_height - y_start) / grid_width)
+
+    dx = (x * full_width - x_start - column * grid_width) / grid_width
+    dy = (y * full_height - y_start - row * grid_width) / grid_width
+
+    width = box_width * full_width / grid_width
+    height = box_height * full_height / grid_width
+
+    N = grid * row + column
+
+    return N, [dx, dy, width, height]
 
 
 if __name__ == "__main__":
@@ -72,10 +129,24 @@ if __name__ == "__main__":
 
     img_str = parser.parse_args().img_str
 
-    crop_img, crop_range = crop_by_tank(img_str, 320)
+    crop_img, img_path, crop_range = crop_by_tank(img_str, 320)
 
-    print(crop_range)
+    grid = 10
 
-    cv2.imshow("cropped", crop_img)
+    N, target_box = get_fish_target(img_str, crop_range, grid)
+
+    print(N, target_box)
+
+    view = cv2.resize(crop_img, (960, 960), interpolation=cv2.INTER_NEAREST)
+    step = 960 // grid
+    for i in range(1, grid):
+        p = i * step
+        cv2.line(view, (p, 0), (p, 959), (128, 128, 128), 1)  # vertical line
+        cv2.line(view, (0, p), (959, p), (128, 128, 128), 1)  # horizontal line
+
+    cv2.imshow("grid", view)
     cv2.waitKey(0)
-    cv2.destroyAllWindows()
+
+    # cv2.imshow("cropped", crop_img)
+    # cv2.waitKey(0)
+    # cv2.destroyAllWindows()
