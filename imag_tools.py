@@ -99,7 +99,6 @@ def get_fish_target(
     box_height = float(box_height_str)
 
     y_start = crop_range[0]
-    y_end = crop_range[1]
     x_start = crop_range[2]
     x_end = crop_range[3]
 
