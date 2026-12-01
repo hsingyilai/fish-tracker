@@ -26,7 +26,7 @@ for epoch in range(1, 101):
     for batch_inputs, batch_wanted in loader:  # 16 pictures at a time
         batch_inputs = batch_inputs.cuda()  # move only this batch to the GPU
         batch_wanted = batch_wanted.cuda()
-        scores = model(batch_inputs).flatten(1)
+        scores = model(batch_inputs).flatten(1)  # left to right, then go down
         loss = nn.functional.cross_entropy(scores, batch_wanted)
         optimizer.zero_grad()
         loss.backward()

@@ -6,14 +6,15 @@ import argparse
 import numpy as np
 
 
-def crop_by_tank(img_str: str, size: int) -> np.ndarray:
+def crop_by_tank(img_str: str, size: int) -> tuple[np.ndarray, list[int]]:
     """Crop the image to a square based on the tank's location with 0.05 of its longer dimension as extra margin, then resize it.
     Args:
         img_str: name of the image file without .jpg.
         size: the output image will have dimension size x size
 
     Return:
-       Cropped image with dimension size x size x 3.
+       scal_img: Cropped image with dimension size x size x 3.
+       crop_range: List of y's and x's denoting the image was cropped to [y_start:y_end, x_start:x_end].
     """
     tank_name = img_str.rsplit("_", 1)[0] + ".txt"
     tank_path = Path(__file__).parent / "data" / "tank_labels" / tank_name
@@ -46,12 +47,21 @@ def crop_by_tank(img_str: str, size: int) -> np.ndarray:
     img_left = round((tank_left + tank_right - img_side) / 2)
     img_top = round((tank_top + tank_bottom - img_side) / 2)
 
-    crop_img = image[img_top : img_top + img_side, img_left : img_left + img_side]
+    y_start = img_top
+    y_end = img_top + img_side
+    x_start = img_left
+    x_end = img_left + img_side
+
+    crop_range = [y_start, y_end, x_start, x_end]
+
+    crop_img = image[y_start:y_end, x_start:x_end, :]
 
     if crop_img.shape[:2] != (img_side, img_side):
         raise ValueError("the square goes past the edge of the picture")
 
-    return cv2.resize(crop_img, (size, size), interpolation=cv2.INTER_AREA)
+    scal_img = cv2.resize(crop_img, (size, size), interpolation=cv2.INTER_AREA)
+
+    return scal_img, crop_range
 
 
 if __name__ == "__main__":
@@ -62,7 +72,9 @@ if __name__ == "__main__":
 
     img_str = parser.parse_args().img_str
 
-    crop_img = crop_by_tank(img_str, 320)
+    crop_img, crop_range = crop_by_tank(img_str, 320)
+
+    print(crop_range)
 
     cv2.imshow("cropped", crop_img)
     cv2.waitKey(0)
