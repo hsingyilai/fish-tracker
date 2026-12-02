@@ -17,6 +17,13 @@ class LabelOnGrid(NamedTuple):
     height: float  # Height of the labeled box in unit of grid.
 
 
+class ImageTarget(NamedTuple):
+    """Tuple of processed image and label"""
+
+    scal_img: np.ndarray  # Cropped and scaled image.
+    label_on_grid: LabelOnGrid  # Label in grid format
+
+
 def crop_by_tank(img_str: str, size: int) -> tuple[np.ndarray, list[int]]:
     """Crop the image to a square based on the tank's location with 0.05 of its longer dimension as extra margin, then resize it.
     Args:
@@ -80,6 +87,7 @@ def get_fish_target(img_str: str, crop_range: list[int], grid: int) -> LabelOnGr
     Args:
         img_str: name of the image file without .jpg. The image must contain the fish.
         crop_range: [y_start, y_end, x_start, x_end], the image was cropped to [y_start: y_end, x_start: x_end]
+        grid: The position of fish will be mapped to a grid x grid heatmap.
 
     Return:
         LabelOnGrid containing the label in a format for processed frame with grid.
@@ -124,35 +132,59 @@ def get_fish_target(img_str: str, crop_range: list[int], grid: int) -> LabelOnGr
     return LabelOnGrid(N, dx, dy, width, height)
 
 
-def load_fish_only(dates: list[str]) -> list[tuple[np.ndarray, LabelOnGrid]]:
-    """Process and return all images from the input dates, also return the training target."""
-    return None
+def load_fish_only(dates: list[str], size: int, grid: int) -> list[ImageTarget]:
+    """Process and return all images from the input dates, also return the training target.
+    Args:
+        dates: Dates that the videos were recorded, in yyyymmdd format, ex: ["20261126","20261127"].
+        size: The output image will have dimension size x size.
+        grid: The position of fish will be mapped to a grid x grid heatmap.
+
+    Return:
+       img_target_list: List of input image and expected target for training.
+    """
+    labels_dir = Path(__file__).parent / "data" / "labels"
+
+    img_target_list = []
+
+    for label_path in sorted(labels_dir.glob("*.txt")):
+        img_str = label_path.stem
+        # skip to next label_path if the date doesn't match
+        if not img_str.startswith(tuple(dates)):
+            continue
+        if label_path.read_text():  # label is not empty
+            scal_img, crop_range = crop_by_tank(img_str, size)
+            label_on_grid = get_fish_target(img_str, crop_range, grid)
+            img_target = ImageTarget(scal_img, label_on_grid)
+            img_target_list.append(img_target)
+
+    return img_target_list
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(
-        description="Load a corresponding tank label from image name, the crop and scale the image."
+    parser = argparse.ArgumentParser(description="Load frames from dates.")
+    parser.add_argument(
+        "dates", nargs="+", help="dates such as 20261126, separated by spaces"
     )
-    parser.add_argument("img_str", type=str, help="name of the image without .jpg.")
+    args = parser.parse_args()
 
-    img_str = parser.parse_args().img_str
+    print(load_fish_only(args.dates, 320, 40)[2])
 
-    crop_img, crop_range = crop_by_tank(img_str, 320)
+    # crop_img, crop_range = crop_by_tank(img_str, 320)
 
-    grid = 10
+    # grid = 10
 
-    label_on_grid = get_fish_target(img_str, crop_range, grid)
-    print(label_on_grid)
+    # label_on_grid = get_fish_target(img_str, crop_range, grid)
+    # print(label_on_grid)
 
-    view = cv2.resize(crop_img, (960, 960), interpolation=cv2.INTER_NEAREST)
-    step = 960 // grid
-    for i in range(1, grid):
-        p = i * step
-        cv2.line(view, (p, 0), (p, 959), (128, 128, 128), 1)  # vertical line
-        cv2.line(view, (0, p), (959, p), (128, 128, 128), 1)  # horizontal line
+    # view = cv2.resize(crop_img, (960, 960), interpolation=cv2.INTER_NEAREST)
+    # step = 960 // grid
+    # for i in range(1, grid):
+    #     p = i * step
+    #     cv2.line(view, (p, 0), (p, 959), (128, 128, 128), 1)  # vertical line
+    #     cv2.line(view, (0, p), (959, p), (128, 128, 128), 1)  # horizontal line
 
-    cv2.imshow("grid", view)
-    cv2.waitKey(0)
+    # cv2.imshow("grid", view)
+    # cv2.waitKey(0)
 
     # cv2.imshow("cropped", crop_img)
     # cv2.waitKey(0)
