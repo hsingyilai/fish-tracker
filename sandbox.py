@@ -1,9 +1,5 @@
-import numpy as np
-from pathlib import Path
+import torch
 
-labels_dir = Path(__file__).parent / "data" / "labels"
 
-for label_path in sorted(labels_dir.glob("*.txt")):
-    if label_path.read_text():  # label is not empty
-        print(label_path)
-        print(label_path.stem)
+a = torch.tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]])
+print(a[[1, 2], 2])
