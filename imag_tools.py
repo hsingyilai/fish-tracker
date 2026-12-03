@@ -24,8 +24,11 @@ class ImageTarget(NamedTuple):
     label_on_grid: LabelOnGrid  # Label in grid format
 
 
+EXTRA_MARGIN_RATIO = 0.05
+
+
 def crop_by_tank(img_str: str, size: int) -> tuple[np.ndarray, list[int]]:
-    """Crop the image to a square based on the tank's location with 0.05 of its longer dimension as extra margin, then resize it.
+    """Crop the image to a square based on the tank's location with EXTRA_MARGIN_RATIO of its longer dimension as extra margin, then resize it.
     Args:
         img_str: name of the image file without .jpg.
         size: the output image will have dimension size x size
@@ -61,7 +64,7 @@ def crop_by_tank(img_str: str, size: int) -> tuple[np.ndarray, list[int]]:
     tank_bottom = max(y_corners)
 
     longer = max(tank_right - tank_left, tank_bottom - tank_top)
-    img_side = round(longer * 1.1)
+    img_side = round(longer * (1 + 2 * EXTRA_MARGIN_RATIO))
     img_left = round((tank_left + tank_right - img_side) / 2)
     img_top = round((tank_top + tank_bottom - img_side) / 2)
 
