@@ -4,15 +4,18 @@ Track a pet fish on camera and, later, flag changes from its normal behavior.
 
 **Status:** recording, labeling, training, scoring and a live view work. There
 are two fish detectors: a fine-tuned YOLO model, and a small network written from
-scratch in PyTorch. Both look only at a square cut around the tank. Tracking and
-behavior alerts are not built yet.
+scratch in PyTorch, which also has a version that draws a box. Both look only at a
+square cut around the tank. Tracking and behavior alerts are not built yet.
+
+**Aim for the own network:** not to beat YOLO, but to find the smallest network,
+easiest to train and lightest on hardware, that comes close to it on this task.
 
 ## Results
 
-Both models were trained on recordings from 26 to 28 November 2026 and tested
-once on 29 November, a day used neither for training nor for choosing settings.
-YOLO trained on all 630 labeled images of those three days, and the own network
-on the 429 of them with a fish.
+The first versions of both models were trained on recordings from 26 to 28
+November 2026 and tested once on 29 November, a day used neither for training nor
+for choosing settings. YOLO trained on all 630 labeled images of those three
+days, and the own network on the 429 of them with a fish.
 
 | On 80 test images with a fish | YOLO26 nano | Own network | Fixed guess |
 |---|---|---|---|
@@ -33,6 +36,13 @@ Read these with their limits:
 - The own network's learning rate was chosen using 28 November; YOLO ran with its
   default settings. YOLO also trained on images without a fish and varies its
   pictures during training.
+
+Since then, both models were retrained on the same days with a slightly tighter
+crop (1.10 times the tank instead of 1.15), and more of 29 November was labeled.
+On its 125 images with a fish, measured on the new crop, YOLO puts 122 within 20
+pixels (median 1.6) and the own network (score only) 89 (median 5.4). 29 November
+had already been used to choose settings, so this is a comparison, not a clean
+test. 1 December is kept unused for the next one.
 
 ## Setup (PowerShell)
 
@@ -87,11 +97,18 @@ Every labeled image of those videos is cut around its tank, shrunk to 320 pixels
 and used. Nothing is held out for validation, so the scores printed during
 training say nothing about new footage.
 
+The square is centered on the tank, with sides 1.1 times the tank's longer side:
+`EXTRA_MARGIN_RATIO = 0.05` in `imag_tools.py` adds 5% on each side. Training and
+scoring for both kinds of model cut it with `crop_by_tank` there, and the live
+views crop camera frames the same way. Each YOLO model stores the crop it was
+trained with, so changing the margin means training again.
+
 Score the model on videos it was not trained on:
 
     .venv\Scripts\python evaluate.py 20261126
 
-It refuses videos used in training. A fish counts as found if the box overlaps
+It refuses videos used in training, and models trained on another crop. A fish
+counts as found if the box overlaps
 your label by half or more. Add `--save-mistakes` to keep pictures of what the
 model got wrong under `data/runs/eval/`.
 
@@ -140,6 +157,31 @@ To score YOLO in the same way as the own network, from the project folder:
 
     .venv\Scripts\python eval_vs_heatmap.py
 
+YOLO looks at its own crop; the center of its box is then moved into the own
+network's crop, so both are measured on the same picture.
+
+### With a box
+
+`my_model/heatmap_box.py` uses the same layers, but the last 1x1 convolution gives
+five numbers per cell instead of one: the score as before, then where the fish's
+center sits inside the cell (dx and dy, from 0 to 1) and the box's width and
+height, counted in cells. Training adds the squared errors of those four numbers,
+taken at the labeled cell only, to the cross-entropy; when predicting, they are
+read at the best cell. It trains on the images with a fish from 26 to 28 November
+for 300 epochs, with otherwise the same settings. The pictures and answers come
+from `load_fish_only` in `imag_tools.py`.
+
+Train it, then show the camera with its box (q quits, t finds the tank again):
+
+    .venv\Scripts\python my_model\heatmap_box.py
+    .venv\Scripts\python my_live_box.py
+
+The weights go to `my_model/my_model_data/heatmap_box.pt`. A fish is shown when
+the best cell's probability reaches 0.4: change `CUTOFF` at the top of
+`my_live_box.py`, or pass `--cutoff`. That cutoff was not chosen for this
+version, and it has no test script yet. Nothing is saved. Close `record.py` and
+other camera apps first.
+
 ## Files
 
 | Script | What it does |
@@ -152,12 +194,15 @@ To score YOLO in the same way as the own network, from the project folder:
 | `evaluate.py` | Score on other videos |
 | `live.py` | Live view with detections |
 | `tank.py` | Shared tank matching and cropping; not run directly |
+| `imag_tools.py` | Crop around the tank and turn labels into grid answers |
 | `eval_vs_heatmap.py` | Score YOLO the same way as the own network |
 | `my_live.py` | Live view with the own network |
-| `my_model/dataset.py` | Load crops and answers for PyTorch |
+| `my_live_box.py` | Live view with its box version |
+| `my_model/dataset.py` | Load crops and answers for PyTorch, through `imag_tools.py` |
 | `my_model/heatmap.py` | The network's design |
 | `my_model/train_heatmap.py` | Train it and save the weights |
 | `my_model/test_heatmap.py` | Score the test day |
+| `my_model/heatmap_box.py` | The box version: design, training and saving |
 
 Everything under `data/` stays on your computer and is not in git:
 
@@ -173,12 +218,11 @@ Everything under `data/` stays on your computer and is not in git:
 
 ## Data format
 
-Videos are stored as YYYYMMDD_HHMMSS.mp4, ex: 20261129_092940.mp4
-Frames are stored as video_framenumber.jpg, ex: 20261129_092940_000060.jpg
-Fish labels are stored as video_framenumber.txt, ex: 20261129_092940_000060.txt
-Tank labels automatically assigned are stored as video.auto.txt, ex: 20261129_092940.auto.txt
-Tank labels checked manually are stored as video.txt, ex: 20261129_092940.txt
-
+- Videos are stored as YYYYMMDD_HHMMSS.mp4, ex: 20261129_092940.mp4
+- Frames are stored as video_framenumber.jpg, ex: 20261129_092940_000060.jpg
+- Fish labels are stored as video_framenumber.txt, ex: 20261129_092940_000060.txt
+- Tank labels automatically assigned are stored as video.auto.txt, ex: 20261129_092940.auto.txt
+- Tank labels checked manually are stored as video.txt, ex: 20261129_092940.txt
 
 Each labeled image has a text file of the same name in `data/labels/`. The file
 is empty if there is no fish. Otherwise it holds one line of five numbers. From
@@ -195,8 +239,9 @@ corner, x increases to the right and y increases downward.
 
 ## Plan
 
-Done: record over several days, label a few hundred images, and test detectors on
-a day they were not trained on.
+Done: record and label six days (26 November to 1 December, about 1,200 images),
+test both detectors on a day they were not trained on, and give the own network a
+box.
 
 Next:
 
