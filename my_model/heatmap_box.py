@@ -28,15 +28,19 @@ def block(channels_in, channels_out):
     )
 
 
+def make_model():
+    return nn.Sequential(
+        block(3, 16),  # 320x320 -> 160x160
+        block(16, 32),  # 160x160 -> 80x80
+        block(32, 64),  # 80x80 -> 40x40, need to match the size of the grid
+        nn.Conv2d(64, 5, kernel_size=1),
+    )
+
+
 # control the initial random parameters, GPU rounding can still give different results
 torch.manual_seed(0)
 
-model = nn.Sequential(
-    block(3, 16),  # 320x320 -> 160x160
-    block(16, 32),  # 160x160 -> 80x80
-    block(32, 64),  # 80x80 -> 40x40, need to match the size of the grid
-    nn.Conv2d(64, 5, kernel_size=1),
-)
+model = make_model()
 
 img_target_list = load_fish_only(["20261126", "20261127", "20261128"], 320, 40)
 print(f"{len(img_target_list)} pictures for training.")
