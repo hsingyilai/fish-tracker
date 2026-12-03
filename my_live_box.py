@@ -17,33 +17,19 @@ from pathlib import Path
 import cv2
 import numpy as np
 import torch
-from torch import nn
 
 import record
 from live import GRAY, GREEN, YELLOW, find_tank, write
-from my_model.heatmap import block
+from my_model.heatmap_box import MODEL_FILE, make_model
 from tank import crop_image, crop_window, references
 
 # The lowest softmax probability of the best cell that counts as a fish.
 # Change this number to be stricter (higher) or looser (lower).
 CUTOFF = 0.4
 
-MODEL_FILE = (
-    Path(__file__).resolve().parent / "my_model" / "my_model_data" / "heatmap_box.pt"
-)
 SIZE = 320  # the network sees the tank square shrunk to SIZE x SIZE pixels
 MARGIN = 1.10  # side of that square as a multiple of the tank, as in imag_tools.py
 WINDOW = "Live heatmap box network (q quits, t finds the tank again)"
-
-
-def make_model():
-    """The network of my_model/heatmap_box.py, with random weights."""
-    return nn.Sequential(
-        block(3, 16),  # 320 -> 160
-        block(16, 32),  # 160 -> 80
-        block(32, 64),  # 80 -> 40, the size of the grid
-        nn.Conv2d(64, 5, kernel_size=1),  # score, dx, dy, width, height
-    )
 
 
 def locate(model, frame, window, device):
