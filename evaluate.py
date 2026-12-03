@@ -4,8 +4,10 @@
     python evaluate.py 20261126_105333   # one video
     python evaluate.py 20261126 --model data/runs/fish/weights/best.pt
 
-Each frame is cropped around the tank as in training, and the model's box is
-moved back onto the full frame. The fish counts as found if that box overlaps
+Each frame is cropped around the tank as in training (crop_by_tank in
+imag_tools.py), and the model's box is moved back onto the full frame. Models
+trained on another crop, such as those from before train.py used crop_by_tank,
+are refused. The fish counts as found if that box overlaps
 yours by half or more. Add --save-mistakes to keep pictures of what the model got
 wrong, with your label in green and its box in red.
 """
@@ -17,9 +19,10 @@ from pathlib import Path
 
 import cv2
 
-from tank import crop_image, to_full_frame
-from train import (RUNS_DIR, TRAINED_ON, crop_settings, label_for,
-                   labeled_images, newest_model, window_for)
+from imag_tools import crop_by_tank
+from tank import to_full_frame
+from train import (CROP_MARGIN, RUNS_DIR, TRAINED_ON, crop_settings, label_for,
+                   labeled_images, newest_model)
 
 OUTCOMES = ("found", "missed", "off_target", "quiet", "false_box")
 MISTAKES = ("missed", "off_target", "false_box")
@@ -94,6 +97,11 @@ def main():
     if not model_path.exists():
         raise SystemExit(f"No model at {model_path}")
     crop = crop_settings(model_path)
+    if crop["margin"] != CROP_MARGIN:
+        raise SystemExit(
+            f"{model_path} was trained on a {crop['margin']} crop, but crop_by_tank "
+            f"cuts {CROP_MARGIN}. Train a new model with train.py."
+        )
     videos = labeled_images(args.videos)
     used = sorted(set(videos) & trained_videos(model_path))
     if used:
@@ -117,10 +125,10 @@ def main():
             image = cv2.imread(str(path))
             height, width = image.shape[:2]
             truths = read_boxes(label_for(path), width, height)
-            window = window_for(path, width, height, crop["margin"])
+            picture, (top, _, left, right) = crop_by_tank(path.stem, crop["size"])
+            window = (left, top, right - left)
             found = model.predict(
-                crop_image(image, window, crop["size"]), imgsz=crop["size"],
-                conf=args.conf, max_det=1, verbose=False,
+                picture, imgsz=crop["size"], conf=args.conf, max_det=1, verbose=False,
             )[0].boxes.xyxy.tolist()
             guesses = [to_full_frame(box, window, crop["size"]) for box in found]
             outcome = judge(truths, guesses)

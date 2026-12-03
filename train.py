@@ -2,9 +2,9 @@
 
     python train.py 20261127_09 20261127_1   # video names, or how they start
 
-For every labeled frame of those videos: cut a square around the tank (from the
-video's checked corners), shrink it to --size pixels, and move the fish label to
-match. Then train on those pictures. Nothing is held out; to find out how good
+For every labeled frame of those videos: cut a square around the tank and shrink
+it to --size pixels (crop_by_tank in imag_tools.py, from the video's checked
+corners), and move the fish label to match. Then train on those pictures. Nothing is held out; to find out how good
 the model is, run evaluate.py on other videos.
 """
 
@@ -16,9 +16,10 @@ from pathlib import Path
 
 import cv2
 
-from tank import (DATA_DIR, MARGIN, crop_image, crop_window, read_corners,
-                  tank_label_for)
+from imag_tools import EXTRA_MARGIN_RATIO, crop_by_tank
+from tank import DATA_DIR, MARGIN, crop_window, read_corners, tank_label_for
 
+CROP_MARGIN = 1 + 2 * EXTRA_MARGIN_RATIO  # the square crop_by_tank cuts, per tank
 DATASET_DIR = DATA_DIR / "dataset"  # rebuilt on every run
 MODEL_DIR = DATA_DIR / "models"
 RUNS_DIR = DATA_DIR / "runs"
@@ -119,13 +120,12 @@ def prepare_dataset(videos, size):
     for video, images in videos.items():
         fish = 0
         for path in images:
-            image = cv2.imread(str(path))
-            height, width = image.shape[:2]
-            window = window_for(path, width, height)
+            height, width = cv2.imread(str(path)).shape[:2]  # for moving the label
+            picture, (top, _, left, right) = crop_by_tank(path.stem, size)
+            window = (left, top, right - left)
             text = crop_label(label_for(path).read_text(), window, width, height,
                               path.name)
-            cv2.imwrite(str(image_dir / f"{path.stem}.png"),
-                        crop_image(image, window, size))
+            cv2.imwrite(str(image_dir / f"{path.stem}.png"), picture)
             (label_dir / f"{path.stem}.txt").write_text(text)
             fish += bool(text)
         print(f"{video}: {len(images)} images, {fish} with a fish")
@@ -179,7 +179,7 @@ def main():
     )
     run = Path(model.trainer.save_dir)
     (run / TRAINED_ON).write_text("".join(f"{video}\n" for video in videos))
-    (run / CROP_INFO).write_text(json.dumps({"size": args.size, "margin": MARGIN}))
+    (run / CROP_INFO).write_text(json.dumps({"size": args.size, "margin": CROP_MARGIN}))
     print(f"\nModel: {model.trainer.best}")
     print("Any scores printed above come from the training images: ignore them.")
     print("Score the model on other videos with: python evaluate.py <video names>")

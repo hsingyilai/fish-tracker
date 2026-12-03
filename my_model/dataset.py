@@ -5,35 +5,34 @@
     inputs, targets, wanted, paths = load_fish(["20261126", "20261127"], count=10)
     empty_inputs, empty_paths = load_empty("20261128")  # pictures without a fish
 
-Put your script in this folder and run it from here:
+The pictures are cut out and shrunk by crop_by_tank, and the answers come from
+get_fish_target, both in imag_tools.py. Put your script in this folder and run it
+from here:
     ../.venv/Scripts/python practice.py
 """
 
 import sys
 from pathlib import Path
 
-import cv2
 import torch
 
-# tank.py and train.py live one folder up, so tell Python to look there too.
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+# imag_tools.py lives one folder up, so tell Python to look there too.
+PROJECT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(PROJECT))
 
-from tank import crop_image
-from train import SIZE, crop_label, label_for, labeled_images, window_for
+from imag_tools import EXTRA_MARGIN_RATIO, crop_by_tank, get_fish_target
 
 GRID = 40  # 40 x 40 cells, each 8 x 8 pixels
+SIZE = 320  # the pictures are SIZE x SIZE pixels
+# crop_by_tank's square around the tank, for cropping camera frames the same way
+MARGIN = 1 + 2 * EXTRA_MARGIN_RATIO
+FRAME_DIR = PROJECT / "data" / "frames"
+LABEL_DIR = PROJECT / "data" / "labels"
 
 
-def load_one(path):
-    """One picture file -> (input tensor, fish center)."""
-    image = cv2.imread(str(path))
-    height, width = image.shape[:2]
-    window = window_for(path, width, height)  # where the tank is
-    picture = crop_image(image, window, SIZE)  # cut out and shrink to 320 x 320
-    label = crop_label(label_for(path).read_text(), window, width, height, path.name)
-    _, x, y, w, h = map(float, label.split())  # fish center as fractions, 0 to 1
-    tensor = torch.from_numpy(picture).permute(2, 0, 1).float() / 255
-    return tensor, torch.tensor([x, y])
+def to_input(picture):
+    """A cropped picture (SIZE x SIZE x 3, values 0 to 255) -> 3 x SIZE x SIZE, 0 to 1."""
+    return torch.from_numpy(picture).permute(2, 0, 1).float() / 255
 
 
 def labeled_paths(dates, has_fish, count):
@@ -41,11 +40,11 @@ def labeled_paths(dates, has_fish, count):
     if isinstance(dates, str):
         dates = [dates]
     paths = [
-        path
-        for images in labeled_images(dates).values()
-        for path in images
+        FRAME_DIR / f"{label.stem}.jpg"
+        for label in sorted(LABEL_DIR.glob("*.txt"))
+        if label.stem.startswith(tuple(dates))
         # an empty label file means no fish
-        if bool(label_for(path).read_text().strip()) == has_fish
+        and bool(label.read_text().strip()) == has_fish
     ]
     if not paths:
         raise ValueError("there are no such pictures on those dates")
@@ -64,12 +63,7 @@ def load_empty(dates, count=None):
         paths: list of the N picture files
     """
     paths = labeled_paths(dates, has_fish=False, count=count)
-    pictures = []
-    for path in paths:
-        image = cv2.imread(str(path))
-        height, width = image.shape[:2]
-        picture = crop_image(image, window_for(path, width, height), SIZE)
-        pictures.append(torch.from_numpy(picture).permute(2, 0, 1).float() / 255)
+    pictures = [to_input(crop_by_tank(path.stem, SIZE)[0]) for path in paths]
     return torch.stack(pictures), paths
 
 
@@ -86,10 +80,15 @@ def load_fish(dates, count=None):
         paths: list of the N picture files
     """
     paths = labeled_paths(dates, has_fish=True, count=count)
-    examples = [load_one(path) for path in paths]
-    inputs = torch.stack([picture for picture, target in examples])
-    targets = torch.stack([target for picture, target in examples])
+    pictures, answers = [], []
+    for path in paths:
+        picture, crop_range = crop_by_tank(path.stem, SIZE)
+        pictures.append(to_input(picture))
+        answers.append(get_fish_target(path.stem, crop_range, GRID))
 
-    cells = (targets * GRID).long().clamp(0, GRID - 1)  # column and row
-    wanted = cells[:, 1] * GRID + cells[:, 0]  # counted row by row
-    return inputs, targets, wanted, paths
+    answers = torch.tensor(answers)  # N x 5: cell, dx, dy, width, height
+    wanted = answers[:, 0].long()
+    row, column = wanted // GRID, wanted % GRID
+    # the center counted in cells, then as a fraction of the picture
+    targets = torch.stack([column + answers[:, 1], row + answers[:, 2]], dim=1) / GRID
+    return torch.stack(pictures), targets, wanted, paths

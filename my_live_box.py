@@ -19,6 +19,7 @@ import numpy as np
 import torch
 
 import record
+from imag_tools import EXTRA_MARGIN_RATIO
 from live import GRAY, GREEN, YELLOW, find_tank, write
 from my_model.heatmap_box import MODEL_FILE, make_model
 from tank import crop_image, crop_window, references
@@ -28,7 +29,7 @@ from tank import crop_image, crop_window, references
 CUTOFF = 0.4
 
 SIZE = 320  # the network sees the tank square shrunk to SIZE x SIZE pixels
-MARGIN = 1.10  # side of that square as a multiple of the tank, as in imag_tools.py
+MARGIN = 1 + 2 * EXTRA_MARGIN_RATIO  # that square, as in crop_by_tank
 WINDOW = "Live heatmap box network (q quits, t finds the tank again)"
 
 

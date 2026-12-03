@@ -19,7 +19,7 @@ import torch
 
 import record
 from live import GRAY, GREEN, YELLOW, find_tank, write
-from my_model.dataset import GRID
+from my_model.dataset import GRID, MARGIN
 from my_model.heatmap import MODEL_FILE, make_model
 from tank import crop_image, crop_window, references
 from train import SIZE
@@ -53,7 +53,7 @@ def watch(camera, model, device, cutoff, known):
     while True:
         frame = record.read_frame(camera)
         height, width = frame.shape[:2]
-        window = crop_window(corners, width, height)
+        window = crop_window(corners, width, height, MARGIN)  # as in training
         probability, x, y = locate(model, frame, window, device)
 
         view = frame.copy()
