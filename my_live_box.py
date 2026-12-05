@@ -21,15 +21,14 @@ import torch
 import record
 from imag_tools import EXTRA_MARGIN_RATIO
 from live import GRAY, GREEN, YELLOW, find_tank, write
-from my_model.heatmap_box import MODEL_FILE, make_model
+from my_model.heatmap_box import MODEL_FILE, SIZE, make_model
 from tank import crop_image, crop_window, references
 
 # The lowest softmax probability of the best cell that counts as a fish.
 # Change this number to be stricter (higher) or looser (lower).
 CUTOFF = 0.4
 
-SIZE = 320  # the network sees the tank square shrunk to SIZE x SIZE pixels
-MARGIN = 1 + 2 * EXTRA_MARGIN_RATIO  # that square, as in crop_by_tank
+MARGIN = 1 + 2 * EXTRA_MARGIN_RATIO  # the square around the tank, as in crop_by_tank
 WINDOW = "Live heatmap box network (q quits, t finds the tank again)"
 
 

@@ -11,6 +11,9 @@ from pathlib import Path
 
 MODEL_FILE = Path(__file__).resolve().parent / "my_model_data" / "heatmap_box.pt"
 
+SIZE = 320  # crop and shrink the image to size x size
+GRID = 40  # the final output is grid x grid
+
 
 def block(channels_in, channels_out):
     return nn.Sequential(

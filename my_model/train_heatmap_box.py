@@ -6,11 +6,10 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 import numpy as np
-from heatmap_box import make_model, MODEL_FILE
+from heatmap_box import make_model, MODEL_FILE, SIZE, GRID
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-
 from imag_tools import load_fish_only
 
 
@@ -19,13 +18,16 @@ torch.manual_seed(0)
 
 model = make_model()
 
-img_target_list = load_fish_only(["20261126", "20261127", "20261128"], 320, 40)
+
+train_dates = ["20261126", "20261127", "20261128"]  # dates of videos for training
+
+img_target_list = load_fish_only(train_dates, SIZE, GRID)
 print(f"{len(img_target_list)} pictures for training.")
 
 img_list = [img_target.scal_img for img_target in img_target_list]
 target_list = [img_target.label_on_grid for img_target in img_target_list]
 
-# stack the list into an array with one more dimension, then reorder to batch, channels, height, width
+# stack the list into an array with one more dimension, then reorder to images, channels, height, width
 images = torch.from_numpy(np.stack(img_list)).permute(0, 3, 1, 2).float() / 255
 
 # from_numpy is faster, but labels are not numpy
