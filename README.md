@@ -162,18 +162,18 @@ network's crop, so both are measured on the same picture.
 
 ### With a box
 
-`my_model/heatmap_box.py` uses the same layers, but the last 1x1 convolution gives
-five numbers per cell instead of one: the score as before, then where the fish's
+The network in `my_model/heatmap_box.py` uses the same layers, but the last 1x1
+convolution gives five numbers per cell instead of one: the score as before, then where the fish's
 center sits inside the cell (dx and dy, from 0 to 1) and the box's width and
 height, counted in cells. Training adds the squared errors of those four numbers,
 taken at the labeled cell only, to the cross-entropy; when predicting, they are
-read at the best cell. It trains on the images with a fish from 26 to 28 November
-for 300 epochs, with otherwise the same settings. The pictures and answers come
-from `load_fish_only` in `imag_tools.py`.
+read at the best cell. `my_model/train_heatmap_box.py` trains it on the images with
+a fish from 26 to 28 November for 300 epochs, with otherwise the same settings.
+The pictures and answers come from `load_fish_only` in `imag_tools.py`.
 
 Train it, then show the camera with its box (q quits, t finds the tank again):
 
-    .venv\Scripts\python my_model\heatmap_box.py
+    .venv\Scripts\python my_model\train_heatmap_box.py
     .venv\Scripts\python my_live_box.py
 
 The weights go to `my_model/my_model_data/heatmap_box.pt`. A fish is shown when
@@ -202,7 +202,8 @@ other camera apps first.
 | `my_model/heatmap.py` | The network's design |
 | `my_model/train_heatmap.py` | Train it and save the weights |
 | `my_model/test_heatmap.py` | Score the test day |
-| `my_model/heatmap_box.py` | The box version: design, training and saving |
+| `my_model/heatmap_box.py` | The box version's design |
+| `my_model/train_heatmap_box.py` | Train it and save the weights |
 
 Everything under `data/` stays on your computer and is not in git:
 

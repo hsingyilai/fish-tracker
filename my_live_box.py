@@ -119,7 +119,7 @@ def main():
 
     if not args.model.exists():
         raise SystemExit(
-            f"No model at {args.model}. Run my_model/heatmap_box.py first."
+            f"No model at {args.model}. Run my_model/train_heatmap_box.py first."
         )
     known = references()
     if not known:
