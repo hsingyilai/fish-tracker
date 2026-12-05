@@ -2,8 +2,8 @@
 A model that use a heatmap to learn the fish's location, and also
 dx, dy, height, width of the label. The output is grid x grid x 5 channels,
 channel 0 was used to decide the fish's location with heatmap, the correct
-grid will have its other channels match the dx, dy, width and height, while
-the last 4 channels of other grids does not mean anything.
+grid will have its channel 1,2,3 and 4 match the dx, dy, width and height, respectively,
+while the last 4 channels of other grids does not mean anything.
 """
 
 from torch import nn
