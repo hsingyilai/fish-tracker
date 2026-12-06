@@ -108,10 +108,19 @@ Score the model on videos it was not trained on:
 
     .venv\Scripts\python evaluate.py 20261126
 
-It refuses videos used in training, and models trained on another crop. A fish
-counts as found if the box overlaps
-your label by half or more. Add `--save-mistakes` to keep pictures of what the
-model got wrong under `data/runs/eval/`.
+It refuses videos used in training, and models trained on another crop. It
+prints three kinds of score:
+
+- At the `--conf` cutoff (0.25), as the live view shows it, one line per video:
+  a fish counts as found if the box overlaps your label by half or more (IoU at
+  least 0.5), and any box on a picture without a fish is a false box.
+- AP50: the same rule at every confidence, as the area under the
+  precision-recall curve, the usual score for object detection.
+- Center error on the pictures with a fish: how many centers of the surest box
+  are within 20 pixels of yours, and the median, in pixels of a 320 crop.
+
+Add `--save-mistakes` to keep pictures of what the model got wrong at the cutoff
+under `data/runs/eval/`.
 
 Show the camera with the newest model's box drawn on it (q quits, t finds the
 tank again):
