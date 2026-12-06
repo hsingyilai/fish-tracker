@@ -130,8 +130,8 @@ def main():
         model.load_state_dict(torch.load(args.model, map_location=device))
     except RuntimeError:
         raise SystemExit(
-            f"{args.model} does not fit this network, which has 5 output channels. "
-            "Files from my_model/train_heatmap.py have 1: use my_live.py for those."
+            f"{args.model} does not fit the network in my_model/heatmap_box.py. "
+            "Train it again with my_model/train_heatmap_box.py."
         )
     model = model.to(device).eval()
     print(f"Using {args.model} on {device}, cutoff {args.cutoff}")

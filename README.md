@@ -4,7 +4,7 @@ Track a pet fish on camera and, later, flag changes from its normal behavior.
 
 **Status:** recording, labeling, training, scoring and a live view work. There
 are two fish detectors: a fine-tuned YOLO model, and a small network written from
-scratch in PyTorch, which also has a version that draws a box. Both look only at a
+scratch in PyTorch that gives the fish's position and box. Both look only at a
 square cut around the tank. Tracking and behavior alerts are not built yet.
 
 **Aim for the own network:** not to beat YOLO, but to find the smallest network,
@@ -40,9 +40,10 @@ Read these with their limits:
 Since then, both models were retrained on the same days with a slightly tighter
 crop (1.10 times the tank instead of 1.15), and more of 29 November was labeled.
 On its 125 images with a fish, measured on the new crop, YOLO puts 122 within 20
-pixels (median 1.6) and the own network (score only) 89 (median 5.4). 29 November
-had already been used to choose settings, so this is a comparison, not a clean
-test. 1 December is kept unused for the next one.
+pixels (median 1.6) and the own network 89 (median 5.4). The own network now also
+gives a box; that version puts 88 within 20 pixels, with a median of 4.6. 29
+November had already been used to choose settings, so this is a comparison, not a
+clean test. 1 December is kept unused for the next one.
 
 ## Setup (PowerShell)
 
@@ -125,62 +126,36 @@ Nothing is saved. Close `record.py` and other camera apps first.
 
 The input is the same 320-pixel tank crop. Three blocks of convolution, ReLU and
 max pooling (16, 32 and 64 channels) are followed by a 1x1 convolution that gives
-one score for each cell of a 40 x 40 grid. The highest-scoring cell is the
-answer. Training uses cross-entropy over the 1600 cells, on images with a fish:
-SGD, batches of 16, 100 epochs, learning rate 0.03 and then 0.003 after epoch 70.
-
-Train and test from inside the folder:
-
-    cd my_model
-    ..\.venv\Scripts\python train_heatmap.py
-    ..\.venv\Scripts\python test_heatmap.py
-
-The dates to use are written near the top of each script. The weights are saved
-in `my_model/my_model_data/`, which is not in git; training again replaces them.
-Runs differ even with a fixed seed, because GPU arithmetic is not exactly
-repeatable.
-
-**"No fish":** the answer is "no fish" when the probability of the best cell is
-below a cutoff. This needs no extra training, and training still uses only images
-with a fish. The cutoff of 0.4 was chosen by looking at 29 November, so its
-accuracy is not quoted until it is checked on a new day. `test_heatmap.py` also
-prints how several cutoffs treat images with and without a fish.
-
-Show the camera with the own network's answer (a circle at the best cell; q quits,
-t finds the tank again), from the project folder:
-
-    .venv\Scripts\python my_live.py
-
-Nothing is saved. Close `record.py` and other camera apps first.
-
-To score YOLO in the same way as the own network, from the project folder:
-
-    .venv\Scripts\python eval_vs_heatmap.py
-
-YOLO looks at its own crop; the center of its box is then moved into the own
-network's crop, so both are measured on the same picture.
-
-### With a box
-
-The network in `my_model/heatmap_box.py` uses the same layers, but the last 1x1
-convolution gives five numbers per cell instead of one: the score as before, then where the fish's
+five numbers for each cell of a 40 x 40 grid: a score, then where the fish's
 center sits inside the cell (dx and dy, from 0 to 1) and the box's width and
-height, counted in cells. Training adds the squared errors of those four numbers,
-taken at the labeled cell only, to the cross-entropy; when predicting, they are
-read at the best cell. `my_model/train_heatmap_box.py` trains it on the images with
-a fish from 26 to 28 November for 300 epochs, with otherwise the same settings.
-The pictures and answers come from `load_fish_only` in `imag_tools.py`.
+height, counted in cells. The highest-scoring cell is the answer, and its other
+four numbers give the box.
 
-Train it, then show the camera with its box (q quits, t finds the tank again):
+Training uses images with a fish: cross-entropy over the 1600 scores, plus the
+squared errors of the four box numbers, taken at the labeled cell only. SGD,
+batches of 16, 300 epochs, learning rate 0.03 and then 0.003 after epoch 70. The
+pictures and answers come from `load_fish_only` in `imag_tools.py`.
+
+Train it, score it, then show the camera with its box (q quits, t finds the tank
+again), from the project folder:
 
     .venv\Scripts\python my_model\train_heatmap_box.py
+    .venv\Scripts\python my_model\test_heatmap_box.py
     .venv\Scripts\python my_live_box.py
 
-The weights go to `my_model/my_model_data/heatmap_box.pt`. A fish is shown when
-the best cell's probability reaches 0.4: change `CUTOFF` at the top of
-`my_live_box.py`, or pass `--cutoff`. That cutoff was not chosen for this
-version, and it has no test script yet. Nothing is saved. Close `record.py` and
-other camera apps first.
+The dates are set near the top of the training and test scripts (`train_dates`,
+`test_dates`). The test prints how often the best cell is the labeled one, how
+many centers are within 20 pixels of your label, and the median distance. The
+weights are saved in `my_model/my_model_data/heatmap_box.pt`, which is not in
+git; training again replaces them. Runs differ even with a fixed seed, because
+GPU arithmetic is not exactly repeatable.
+
+**"No fish":** the live view answers "no fish" when the probability of the best
+cell is below a cutoff, 0.4 by default: change `CUTOFF` at the top of
+`my_live_box.py`, or pass `--cutoff`. This needs no extra training. The 0.4 was
+picked for an earlier score-only version by looking at 29 November, so it is not
+tuned for this network. Nothing is saved. Close `record.py` and other camera apps
+first.
 
 ## Files
 
@@ -195,15 +170,10 @@ other camera apps first.
 | `live.py` | Live view with detections |
 | `tank.py` | Shared tank matching and cropping; not run directly |
 | `imag_tools.py` | Crop around the tank and turn labels into grid answers |
-| `eval_vs_heatmap.py` | Score YOLO the same way as the own network |
-| `my_live.py` | Live view with the own network |
-| `my_live_box.py` | Live view with its box version |
-| `my_model/dataset.py` | Load crops and answers for PyTorch, through `imag_tools.py` |
-| `my_model/heatmap.py` | The network's design |
-| `my_model/train_heatmap.py` | Train it and save the weights |
-| `my_model/test_heatmap.py` | Score the test day |
-| `my_model/heatmap_box.py` | The box version's design |
+| `my_live_box.py` | Live view with the own network |
+| `my_model/heatmap_box.py` | The own network's design |
 | `my_model/train_heatmap_box.py` | Train it and save the weights |
+| `my_model/test_heatmap_box.py` | Score it on the test dates |
 
 Everything under `data/` stays on your computer and is not in git:
 

@@ -17,7 +17,7 @@ from pathlib import Path
 import cv2
 
 from imag_tools import EXTRA_MARGIN_RATIO, crop_by_tank
-from tank import DATA_DIR, MARGIN, crop_window, read_corners, tank_label_for
+from tank import DATA_DIR, tank_label_for
 
 CROP_MARGIN = 1 + 2 * EXTRA_MARGIN_RATIO  # the square crop_by_tank cuts, per tank
 DATASET_DIR = DATA_DIR / "dataset"  # rebuilt on every run
@@ -83,12 +83,6 @@ def crop_settings(model_path):
     if not info.exists():
         raise SystemExit(f"{model_path} was not made by train.py ({CROP_INFO} is missing).")
     return json.loads(info.read_text())
-
-
-def window_for(image_path, width, height, margin=MARGIN):
-    """The crop square for a frame, from its video's checked corners."""
-    corners = read_corners(tank_label_for(image_path), width, height)
-    return crop_window(corners, width, height, margin)
 
 
 def crop_label(text, window, width, height, name):
