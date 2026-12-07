@@ -38,12 +38,21 @@ Read these with their limits:
   pictures during training.
 
 Since then, both models were retrained on the same days with a slightly tighter
-crop (1.10 times the tank instead of 1.15), and more of 29 November was labeled.
-On its 125 images with a fish, measured on the new crop, YOLO puts 122 within 20
-pixels (median 1.6) and the own network 89 (median 5.4). The own network now also
-gives a box; that version puts 88 within 20 pixels, with a median of 4.6. 29
-November had already been used to choose settings, so this is a comparison, not a
-clean test. 1 December is kept unused for the next one.
+crop (1.10 times the tank instead of 1.15), the own network was given a box, and
+more of 29 November was labeled. With the rule of `evaluate.py` (a fish is found
+if the box overlaps the label with IoU at least 0.5):
+
+| 29 November | YOLO26 nano | Own network |
+|---|---|---|
+| Fish found | 105 of 125 | 72 of 125 |
+| Missed | 14 | 24 |
+| Off target | 6 | 29 |
+| False box on images without a fish | 2 of 40 | 20 of 40 |
+| "No fish" below | confidence 0.25 | probability 0.4 |
+
+29 November had already been used to choose settings, so this is a comparison,
+not a clean test. 1 December is kept unused for the next one. The own network's
+false boxes were counted separately; its test script does not do that yet.
 
 ## Setup (PowerShell)
 
@@ -60,7 +69,7 @@ Ultralytics is licensed under AGPL-3.0.
 ## Collect data
 
     .venv\Scripts\python record.py --preview
-    .venv\Scripts\python record.py --clips 12 --every 3600
+    .venv\Scripts\python record.py --clips 10 --every 3600
     .venv\Scripts\python extract_frames.py --interval 4
 
 Videos from a phone can be copied into `data/videos/` instead.
@@ -144,15 +153,19 @@ again), from the project folder:
     .venv\Scripts\python my_live_box.py
 
 The dates are set near the top of the training and test scripts (`train_dates`,
-`test_dates`). The test prints how often the best cell is the labeled one, how
-many centers are within 20 pixels of your label, and the median distance. The
-weights are saved in `my_model/my_model_data/heatmap_box.pt`, which is not in
-git; training again replaces them. Runs differ even with a fixed seed, because
+`test_dates`). The test takes the images with a fish from those dates and counts
+them by the same rule as `evaluate.py`: found (the box overlaps your label with
+IoU at least 0.5), off target (it does not), or missed ("no fish", below). Images
+without a fish are not tested yet.
+
+The weights are saved in `my_model/my_model_data/heatmap_box.pt`, which is not
+in git; training again replaces them. Runs differ even with a fixed seed, because
 GPU arithmetic is not exactly repeatable.
 
-**"No fish":** the live view answers "no fish" when the probability of the best
-cell is below a cutoff, 0.4 by default: change `CUTOFF` at the top of
-`my_live_box.py`, or pass `--cutoff`. This needs no extra training. The 0.4 was
+**"No fish":** the answer is "no fish" when the probability of the best cell is
+below a cutoff, 0.4 by default: change `CUTOFF` in `my_model/heatmap_box.py`,
+which the test and the live view both use, or pass `--cutoff` to the live view.
+This needs no extra training. The 0.4 was
 picked for an earlier score-only version by looking at 29 November, so it is not
 tuned for this network. Nothing is saved. Close `record.py` and other camera apps
 first.
