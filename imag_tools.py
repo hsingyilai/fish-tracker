@@ -163,6 +163,51 @@ def load_fish_only(dates: list[str], size: int, grid: int) -> list[ImageTarget]:
     return img_target_list
 
 
+def overlap(
+    out_label: LabelOnGrid, tar_label: LabelOnGrid, size: int, grid: int
+) -> bool:
+    """Determine if the output box and target box has IoU >= 0.5, IoU is intercepting area over union area
+    Args:
+        out_label: Label output from the model network.
+        tar_label: Target label.
+        size: The images were scaled to size x size.
+        grid: The network finds location on grid x grid.
+
+    Return:
+        True if the IoU >= 0.5, False otherwise.
+    """
+    out_row, out_col = out_label.N // grid, out_label.N % grid
+    # x, y position in units of pixel, in the range of size x size
+    x_pixel, y_pixel = (
+        (out_col + out_label.dx) * size / grid,
+        (out_row + out_label.dy) * size / grid,
+    )
+    # width, height in units of pixel, in the range of size x size
+    w_pixel, h_pixel = out_label.width * size / grid, out_label.height * size / grid
+
+    tar_row, tar_col = tar_label.N // grid, tar_label.N % grid
+    tar_x, tar_y = (
+        (tar_col + tar_label.dx) * size / grid,
+        (tar_row + tar_label.dy) * size / grid,
+    )
+    tar_w, tar_h = tar_label.width * size / grid, tar_label.height * size / grid
+
+    # the shared rectangle: from the larger left edge to the smaller right edge
+    across = max(
+        0,
+        min(x_pixel + w_pixel / 2, tar_x + tar_w / 2)
+        - max(x_pixel - w_pixel / 2, tar_x - tar_w / 2),
+    )
+    down = max(
+        0,
+        min(y_pixel + h_pixel / 2, tar_y + tar_h / 2)
+        - max(y_pixel - h_pixel / 2, tar_y - tar_h / 2),
+    )
+    intersection = across * down
+    union = w_pixel * h_pixel + tar_w * tar_h - intersection
+    return intersection / union >= 0.5
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Load frames from dates.")
     parser.add_argument(
