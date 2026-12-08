@@ -138,7 +138,7 @@ def get_fish_target(img_str: str, crop_range: list[int], grid: int) -> LabelOnGr
 def load_fish_only(dates: list[str], size: int, grid: int) -> list[ImageTarget]:
     """Process and return all images from the input dates, also return the training target.
     Args:
-        dates: Dates that the videos were recorded, in yyyymmdd format, ex: ["20261126","20261127"].
+        dates: Names of video, or how they start ex: ["20261126_105333","20261127","202612].
         size: The output image will have dimension size x size.
         grid: The position of fish will be mapped to a grid x grid heatmap.
 
