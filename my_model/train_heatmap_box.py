@@ -19,9 +19,9 @@ torch.manual_seed(0)
 model = make_model()
 
 
-train_dates = ["20261126", "20261127", "20261128"]  # dates of videos for training
+train_videos = ["202611"]  # name of videos for training or how they start
 
-img_target_list = load_fish_only(train_dates, SIZE, GRID)
+img_target_list = load_fish_only(train_videos, SIZE, GRID)
 print(f"{len(img_target_list)} pictures for training.")
 
 img_list = [img_target.scal_img for img_target in img_target_list]

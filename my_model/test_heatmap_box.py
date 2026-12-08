@@ -17,9 +17,9 @@ model = make_model()  # the same network, with random weights
 model.load_state_dict(torch.load(MODEL_FILE, map_location="cpu"))
 model.eval()  # testing mode; makes no difference yet, but will with some layers
 
-test_dates = ["20261129"]  # dates of videos used for testing.
+test_videos = ["20261201"]  # names of videos used for testing, or how they start.
 
-img_target_list = load_fish_only(test_dates, SIZE, GRID)
+img_target_list = load_fish_only(test_videos, SIZE, GRID)
 print(f"{len(img_target_list)} pictures for testing.")
 
 img_list = [img_target.scal_img for img_target in img_target_list]

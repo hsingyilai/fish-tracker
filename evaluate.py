@@ -1,6 +1,6 @@
 """Score a trained model on videos it was not trained on.
 
-    python evaluate.py 20261126          # every video whose name starts like that
+    python evaluate.py 20261201          # every video whose name starts like that
     python evaluate.py 20261126_105333   # one video
     python evaluate.py 20261126 --model data/runs/fish/weights/best.pt
 
@@ -21,8 +21,15 @@ import cv2
 
 from imag_tools import crop_by_tank
 from tank import to_full_frame
-from train import (CROP_MARGIN, RUNS_DIR, TRAINED_ON, crop_settings, label_for,
-                   labeled_images, newest_model)
+from train import (
+    CROP_MARGIN,
+    RUNS_DIR,
+    TRAINED_ON,
+    crop_settings,
+    label_for,
+    labeled_images,
+    newest_model,
+)
 
 OUTCOMES = ("found", "missed", "off_target", "quiet", "false_box")
 MISTAKES = ("missed", "off_target", "false_box")
@@ -43,8 +50,14 @@ def read_boxes(label, width, height):
     boxes = []
     for line in label.read_text().splitlines():
         _, cx, cy, w, h = map(float, line.split())
-        boxes.append(((cx - w / 2) * width, (cy - h / 2) * height,
-                      (cx + w / 2) * width, (cy + h / 2) * height))
+        boxes.append(
+            (
+                (cx - w / 2) * width,
+                (cy - h / 2) * height,
+                (cx + w / 2) * width,
+                (cy + h / 2) * height,
+            )
+        )
     return boxes
 
 
@@ -79,8 +92,13 @@ def report(name, counts):
 def save_mistake(path, image, truths, guesses):
     for boxes, colour in ((truths, (0, 255, 0)), (guesses, (0, 0, 255))):
         for left, top, right, bottom in boxes:
-            cv2.rectangle(image, (round(left), round(top)),
-                          (round(right), round(bottom)), colour, 2)
+            cv2.rectangle(
+                image,
+                (round(left), round(top)),
+                (round(right), round(bottom)),
+                colour,
+                2,
+            )
     path.parent.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(path), image)
 
@@ -128,14 +146,19 @@ def main():
             picture, (top, _, left, right) = crop_by_tank(path.stem, crop["size"])
             window = (left, top, right - left)
             found = model.predict(
-                picture, imgsz=crop["size"], conf=args.conf, max_det=1, verbose=False,
+                picture,
+                imgsz=crop["size"],
+                conf=args.conf,
+                max_det=1,
+                verbose=False,
             )[0].boxes.xyxy.tolist()
             guesses = [to_full_frame(box, window, crop["size"]) for box in found]
             outcome = judge(truths, guesses)
             counts[outcome] += 1
             if args.save_mistakes and outcome in MISTAKES:
-                save_mistake(mistake_dir / f"{outcome}_{path.name}",
-                             image, truths, guesses)
+                save_mistake(
+                    mistake_dir / f"{outcome}_{path.name}", image, truths, guesses
+                )
         report(name, counts)
         for key in OUTCOMES:
             total[key] += counts[key]
