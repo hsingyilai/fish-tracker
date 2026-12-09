@@ -10,9 +10,11 @@ import torch
 from torch import nn
 from pathlib import Path
 import sys
+import numpy as np
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from imag_tools import LabelOnGrid
+from imag_tools import LabelOnGrid, ImageTarget
 
 MODEL_FILE = Path(__file__).resolve().parent / "my_model_data" / "heatmap_box.pt"
 
@@ -61,3 +63,33 @@ def network_to_labels(output: torch.Tensor) -> list[LabelOnGrid]:
         LabelOnGrid(*values)
         for values in zip(N_list, dx_list, dy_list, width_list, height_list)
     ]
+
+
+class LabelOnGridP(NamedTuple):
+    """Holds the label in a format for processed frame with grid, using probability distribution for position"""
+
+    prob: (
+        np.ndarray
+    )  # Probability of fish in a grid cell, ordered from left to right then go down.
+    dx: float  # Fish's fractional position from left to right inside the grid, 0 if no fish.
+    dy: float  # Fish's fractional position from top to bottom inside the grid, 0 if no fish.
+    width: float  # Width of the labeled box in unit of grid, 0 if no fish.
+    height: float  # Height of the labeled box in unit of grid, 0 if no fish.
+
+
+def prob_target(img_tar: ImageTarget) -> LabelOnGridP:
+    """Turns the position part to a probability distribution
+    Args:
+        img_tar: holding the scaled image and target labels, but we only need the labels.
+
+    Returns:
+        Probability distribution of position, 1/ GRID^2 for no fish, 1, and zeros for having fish.
+    """
+    target = img_tar.label_on_grid
+    if target.N == -1:
+        prob = np.full(GRID**2, 1 / GRID**2, dtype=np.float32)
+    else:
+        prob = np.zeros(GRID**2, dtype=np.float32)
+        prob[target.N] = 1.0
+
+    return LabelOnGridP(prob, target.dx, target.dy, target.width, target.height)
