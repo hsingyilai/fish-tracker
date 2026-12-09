@@ -10,11 +10,11 @@ from typing import NamedTuple
 class LabelOnGrid(NamedTuple):
     """Holds the label in a format for processed frame with grid."""
 
-    N: int  # Which grid is the fish, start with 0, counted from left to right then go down.
-    dx: float  # Fish's fractional position from left to right inside the grid.
-    dy: float  # Fish's fractional position from top to bottom inside the grid.
-    width: float  # Width of the labeled box in unit of grid.
-    height: float  # Height of the labeled box in unit of grid.
+    N: int  # Which grid is the fish, start with 0, counted from left to right then go down, -1 if no fish.
+    dx: float  # Fish's fractional position from left to right inside the grid, 0 if no fish.
+    dy: float  # Fish's fractional position from top to bottom inside the grid, 0 if no fish.
+    width: float  # Width of the labeled box in unit of grid, 0 if no fish.
+    height: float  # Height of the labeled box in unit of grid, 0 if no fish.
 
 
 class ImageTarget(NamedTuple):
@@ -135,10 +135,10 @@ def get_fish_target(img_str: str, crop_range: list[int], grid: int) -> LabelOnGr
     return LabelOnGrid(N, dx, dy, width, height)
 
 
-def load_fish_only(dates: list[str], size: int, grid: int) -> list[ImageTarget]:
+def load_fish(dates: list[str], size: int, grid: int) -> list[ImageTarget]:
     """Process and return all images from the input dates, also return the training target.
     Args:
-        dates: Names of video, or how they start ex: ["20261126_105333","20261127","202612].
+        dates: Names of video, or how they start ex: ["20261126_105333","20261127","202612"].
         size: The output image will have dimension size x size.
         grid: The position of fish will be mapped to a grid x grid heatmap.
 
@@ -154,11 +154,16 @@ def load_fish_only(dates: list[str], size: int, grid: int) -> list[ImageTarget]:
         # skip to next label_path if the date doesn't match
         if not img_str.startswith(tuple(dates)):
             continue
+
+        scal_img, crop_range = crop_by_tank(img_str, size)
+
         if label_path.read_text():  # label is not empty
-            scal_img, crop_range = crop_by_tank(img_str, size)
             label_on_grid = get_fish_target(img_str, crop_range, grid)
-            img_target = ImageTarget(scal_img, label_on_grid)
-            img_target_list.append(img_target)
+        else:  # label is empty, no fish
+            label_on_grid = LabelOnGrid(-1, 0.0, 0.0, 0.0, 0.0)
+
+        img_target = ImageTarget(scal_img, label_on_grid)
+        img_target_list.append(img_target)
 
     return img_target_list
 
@@ -176,6 +181,9 @@ def overlap(
     Return:
         True if the IoU >= 0.5, False otherwise.
     """
+    if tar_label.N == -1:
+        raise ("The target has no fish, should not compute overlap.")
+
     out_row, out_col = out_label.N // grid, out_label.N % grid
     # x, y position in units of pixel, in the range of size x size
     x_pixel, y_pixel = (
@@ -215,7 +223,7 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
 
-    print(load_fish_only(args.dates, 320, 40)[2])
+    print(load_fish(args.dates, 320, 40)[2])
 
     # crop_img, crop_range = crop_by_tank(img_str, 320)
 

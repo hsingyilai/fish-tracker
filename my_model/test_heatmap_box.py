@@ -10,16 +10,21 @@ from heatmap_box import MODEL_FILE, make_model, SIZE, GRID, network_to_labels, C
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from imag_tools import load_fish_only, overlap
+from imag_tools import load_fish, overlap
 
 model = make_model()  # the same network, with random weights
 # replace them with the trained ones
 model.load_state_dict(torch.load(MODEL_FILE, map_location="cpu"))
 model.eval()  # testing mode; makes no difference yet, but will with some layers
 
-test_videos = ["20261201"]  # names of videos used for testing, or how they start.
+test_videos = ["20261206"]  # names of videos used for testing, or how they start.
 
-img_target_list = load_fish_only(test_videos, SIZE, GRID)
+img_target_list = load_fish(test_videos, SIZE, GRID)
+img_target_list = [
+    img_tar for img_tar in img_target_list if img_tar.label_on_grid.N != -1
+]  # remove those without fish
+
+
 print(f"{len(img_target_list)} pictures for testing.")
 
 img_list = [img_target.scal_img for img_target in img_target_list]

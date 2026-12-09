@@ -10,7 +10,7 @@ from heatmap_box import make_model, MODEL_FILE, SIZE, GRID
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from imag_tools import load_fish_only
+from imag_tools import load_fish
 
 
 # control the initial random parameters, GPU rounding can still give different results
@@ -19,9 +19,21 @@ torch.manual_seed(0)
 model = make_model()
 
 
-train_videos = ["202611"]  # name of videos for training or how they start
+train_videos = [
+    # "202611",
+    # "20261201",
+    # "20261202",
+    # "20261203",
+    # "20261204",
+    "20261205",
+]  # name of videos for training or how they start
 
-img_target_list = load_fish_only(train_videos, SIZE, GRID)
+img_target_list = load_fish(train_videos, SIZE, GRID)
+
+img_target_list = [
+    img_tar for img_tar in img_target_list if img_tar.label_on_grid.N != -1
+]  # remove those without fish
+
 print(f"{len(img_target_list)} pictures for training.")
 
 img_list = [img_target.scal_img for img_target in img_target_list]
@@ -93,6 +105,6 @@ for epoch in range(1, 301):
         )
 
 
-MODEL_FILE.parent.mkdir(exist_ok=True)  # make the folder if it is not there yet
-torch.save(model.state_dict(), MODEL_FILE)  # the weights only, not the code
-print(f"saved {MODEL_FILE}")
+# MODEL_FILE.parent.mkdir(exist_ok=True)  # make the folder if it is not there yet
+# torch.save(model.state_dict(), MODEL_FILE)  # the weights only, not the code
+# print(f"saved {MODEL_FILE}")

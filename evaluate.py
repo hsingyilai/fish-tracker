@@ -1,6 +1,6 @@
 """Score a trained model on videos it was not trained on.
 
-    python evaluate.py 20261201          # every video whose name starts like that
+    python evaluate.py 20261206          # every video whose name starts like that
     python evaluate.py 20261126_105333   # one video
     python evaluate.py 20261126 --model data/runs/fish/weights/best.pt
 
