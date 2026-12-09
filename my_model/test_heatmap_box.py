@@ -20,9 +20,6 @@ model.eval()  # testing mode; makes no difference yet, but will with some layers
 test_videos = ["20261206"]  # names of videos used for testing, or how they start.
 
 img_target_list = load_fish(test_videos, SIZE, GRID)
-img_target_list = [
-    img_tar for img_tar in img_target_list if img_tar.label_on_grid.N != -1
-]  # remove those without fish
 
 
 print(f"{len(img_target_list)} pictures for testing.")
@@ -48,14 +45,23 @@ no_fish = (max_probs < CUTOFF).tolist()
 N_match = 0  # number with IoU >=0.5
 N_off = 0  # number with IoU < 0.5
 N_miss = 0  # number that think there's no fish
+N_false = 0  # number of false boxes in frames without fish
+N_has_fish = 0  # number of frame that actually has fish
 for out_label, tar_label, said_no_fish in zip(out_labels, target_list, no_fish):
-    if said_no_fish:
-        N_miss += 1
-    elif overlap(out_label, tar_label, SIZE, GRID):
-        N_match += 1
+    if tar_label.N == -1:  # no fish in frame
+        if not said_no_fish:
+            N_false += 1
     else:
-        N_off += 1
+        if said_no_fish:
+            N_miss += 1
+        elif overlap(out_label, tar_label, SIZE, GRID):
+            N_match += 1
+        else:
+            N_off += 1
+
+        N_has_fish += 1
 
 print(
-    f"Fish found in {N_match} of {len(out_labels)} ({N_miss} missed, {N_off} off target)"
+    f"Fish found in {N_match} of {N_has_fish} ({N_miss} missed, {N_off} off target)",
+    f"; false box in {N_false} of {len(no_fish) - N_has_fish} without fish.",
 )

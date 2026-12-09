@@ -16,7 +16,9 @@ from typing import NamedTuple
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from imag_tools import LabelOnGrid, ImageTarget
 
-MODEL_FILE = Path(__file__).resolve().parent / "my_model_data" / "heatmap_box.pt"
+MODEL_FILE = (
+    Path(__file__).resolve().parent / "my_model_data" / "heatmap_box_fish_only.pt"
+)
 
 SIZE = 320  # crop and shrink the image to size x size
 GRID = 40  # the final output is grid x grid

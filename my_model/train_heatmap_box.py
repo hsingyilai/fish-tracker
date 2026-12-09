@@ -30,6 +30,11 @@ train_videos = [
 
 img_target_list = load_fish(train_videos, SIZE, GRID)
 
+# Remove those without fish
+img_target_list = [
+    img_tar for img_tar in img_target_list if img_tar.label_on_grid.N > -1
+]
+
 print(f"{len(img_target_list)} pictures for training.")
 
 img_list = [img_target.scal_img for img_target in img_target_list]
