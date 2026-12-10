@@ -140,10 +140,15 @@ center sits inside the cell (dx and dy, from 0 to 1) and the box's width and
 height, counted in cells. The highest-scoring cell is the answer, and its other
 four numbers give the box.
 
-Training uses images with a fish: cross-entropy over the 1600 scores, plus the
-squared errors of the four box numbers, taken at the labeled cell only. SGD,
-batches of 16, 300 epochs, learning rate 0.03 and then 0.003 after epoch 70. The
-pictures and answers come from `load_fish_only` in `imag_tools.py`.
+Training can use pictures with and without a fish. The scores get cross-entropy
+over the 1600 cells: a picture with a fish has probability 1 at the labeled cell,
+and one without has 1/1600 everywhere, so the network learns to stay unsure when
+there is nothing to find. The four box numbers get squared errors at the labeled
+cell only, and only for pictures with a fish. `train_heatmap_box.py` currently
+drops the pictures without a fish (the lines under "Remove those without fish");
+delete those lines to train with them. SGD, batches of 16, 300 epochs, learning
+rate 0.03 and then 0.003 after epoch 70. The pictures and answers come from
+`load_fish` in `imag_tools.py`.
 
 Train it, score it, then show the camera with its box (q quits, t finds the tank
 again), from the project folder:
@@ -152,19 +157,25 @@ again), from the project folder:
     .venv\Scripts\python my_model\test_heatmap_box.py
     .venv\Scripts\python my_live_box.py
 
-The dates are set near the top of the training and test scripts (`train_dates`,
-`test_dates`). The test takes the images with a fish from those dates and counts
-them by the same rule as `evaluate.py`: found (the box overlaps your label with
-IoU at least 0.5), off target (it does not), or missed ("no fish", below). Images
-without a fish are not tested yet.
+The days are set near the top of the training and test scripts (`train_videos`,
+`test_videos`; a name like `"20261205"` picks every video that starts with it). The
+test takes all the pictures from those days, with and without a fish. For a picture
+with a fish it counts, by the same rule as `evaluate.py`, found (the box overlaps
+your label with IoU at least 0.5), off target (it does not), or missed ("no fish",
+below). For a picture without a fish it counts a false box when the network does
+not say "no fish".
 
 The weights are saved in `my_model/my_model_data/heatmap_box.pt`, which is not
-in git; training again replaces them. Runs differ even with a fixed seed, because
-GPU arithmetic is not exactly repeatable.
+in git; training again replaces them. The test script also loads
+`heatmap_box_fish_only.pt` from the same folder, a network trained on pictures
+with a fish only, and draws it as the dashed lines. Training does not write that
+file. Runs differ even with a fixed seed, because GPU arithmetic is not exactly
+repeatable.
 
 **"No fish":** the answer is "no fish" when the probability of the best cell is
-below a cutoff, 0.4 by default: change `CUTOFF` in `my_model/heatmap_box.py`,
-which the test and the live view both use, or pass `--cutoff` to the live view.
+below a cutoff, 0.4 by default: change `CUTOFF` in `my_live_box.py`, or pass
+`--cutoff` to the live view. The test script has no single cutoff: it scans from
+0.01 to 0.99 and plots the errors at each one.
 This needs no extra training. The 0.4 was
 picked for an earlier score-only version by looking at 29 November, so it is not
 tuned for this network. Nothing is saved. Close `record.py` and other camera apps

@@ -5,7 +5,7 @@
 
 Works like live.py, but with the network from my_model/heatmap_box.py. The fish is
 shown only when the softmax probability of the network's best cell reaches CUTOFF
-(set in my_model/heatmap_box.py, or pass --cutoff). The box comes from the other
+(set below in this file, or pass --cutoff). The box comes from the other
 four channels, read at that cell. The tank is found at the start; press t to find it again if the
 camera is bumped. Nothing is saved.
 """
@@ -21,9 +21,10 @@ import torch
 import record
 from imag_tools import EXTRA_MARGIN_RATIO
 from live import GRAY, GREEN, YELLOW, find_tank, write
-from my_model.heatmap_box import CUTOFF, MODEL_FILE, SIZE, make_model
+from my_model.heatmap_box import MODEL_FILE, SIZE, make_model
 from tank import crop_image, crop_window, references
 
+CUTOFF = 0.4  # show the fish only when the best cell's probability reaches this
 MARGIN = 1 + 2 * EXTRA_MARGIN_RATIO  # the square around the tank, as in crop_by_tank
 WINDOW = "Live heatmap box network (q quits, t finds the tank again)"
 
