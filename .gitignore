@@ -94,3 +94,7 @@ data/
 
 # Trained weights of the self-built model
 my_model/my_model_data/
+
+
+#Notes
+notes/

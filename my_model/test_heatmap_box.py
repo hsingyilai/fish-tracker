@@ -24,7 +24,11 @@ model = make_model()  # the same network, with random weights
 model.load_state_dict(torch.load(MODEL_FILE, map_location="cpu"))
 model.eval()  # testing mode; makes no difference yet, but will with some layers
 
-test_videos = ["20261206"]  # names of videos used for testing, or how they start.
+test_videos = [
+    "20261206",
+    "20261207",
+    "20261208",
+]  # names of videos used for testing, or how they start.
 
 img_target_list = load_fish(test_videos, SIZE, GRID)
 
@@ -113,19 +117,35 @@ for i, cutoff in enumerate(cutoffs):
 
     print(
         f"Cutoff = {cutoff:.2f}",
-        f"Fish found in {N_match[i]} of {N_has_fish} ({N_miss[i]} missed, {N_off[i]} off target)",
-        f"; false box in {N_false[i]} of {len(no_fish) - N_has_fish} without fish.",
+        f"Fish found in {N_match2[i]} of {N_has_fish} ({N_miss2[i]} missed, {N_off2[i]} off target)",
+        f"; false box in {N_false2[i]} of {len(no_fish) - N_has_fish} without fish.",
     )
 
-_, axis = plt.subplots()
-axis.plot(cutoffs, N_miss, "-r", label="missed")
-axis.plot(cutoffs, N_miss + N_off, "-b", label="off target")
-axis.plot(cutoffs, N_miss + N_off + N_false, "-k", label="false box")
-axis.plot(cutoffs, N_miss2, "--r", label="fish only")
-axis.plot(cutoffs, N_miss2 + N_off2, "--b")
-axis.plot(cutoffs, N_miss2 + N_off2 + N_false2, "--k")
-axis.legend()
-axis.set_ylabel("accumulative")
-axis.set_xlabel("cutoff")
-axis.set_title(f"tested with {len(no_fish)} frames")
+_, axis = plt.subplots(1, 3)
+
+axis[0].plot(cutoffs, N_miss, "-r", label="missed")
+axis[0].plot(cutoffs, N_miss + N_off, "-b", label="off target")
+axis[0].plot(cutoffs, N_miss + N_off + N_false, "-k", label="false box")
+axis[0].plot(cutoffs, N_miss2, "--r", label="fish only")
+axis[0].plot(cutoffs, N_miss2 + N_off2, "--b")
+axis[0].plot(cutoffs, N_miss2 + N_off2 + N_false2, "--k")
+axis[0].legend()
+axis[0].set_ylabel("accumulative")
+axis[0].set_xlabel("cutoff")
+axis[0].set_title(f"tested with {len(no_fish)} frames")
+
+axis[1].plot(N_false, N_miss, "-r", label="missed")
+axis[1].plot(N_false, N_off, "-b", label="off target")
+axis[1].plot(N_false2, N_miss2, "--r")
+axis[1].plot(N_false2, N_off2, "--b")
+axis[1].set_ylabel("number of wrong box")
+axis[1].set_xlabel("false box on empty picture")
+axis[1].legend()
+
+axis[2].plot(N_false + N_off, N_match, "-g", label="all")
+axis[2].plot(N_false2 + N_off2, N_match2, "--g", label="fish only")
+axis[2].set_ylabel("number of correct box")
+axis[2].set_xlabel("number of wrong box")
+axis[2].legend()
+
 plt.show()
