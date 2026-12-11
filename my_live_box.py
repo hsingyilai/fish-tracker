@@ -21,7 +21,7 @@ import torch
 import record
 from imag_tools import EXTRA_MARGIN_RATIO
 from live import GRAY, GREEN, YELLOW, find_tank, write
-from my_model.heatmap_box import MODEL_FILE, SIZE, make_model
+from my_model.heatmap_box import MODEL_FILE, SIZE, make_model, network_to_labels
 from tank import crop_image, crop_window, references
 
 CUTOFF = 0.4  # show the fish only when the best cell's probability reaches this
@@ -34,24 +34,24 @@ def locate(model, frame, window, device):
     picture = crop_image(frame, window, SIZE)  # prepared exactly as in training
     inputs = torch.from_numpy(picture).permute(2, 0, 1).float() / 255
     with torch.no_grad():
-        output = model(inputs.unsqueeze(0).to(device))[0]  # 5 x grid x grid
+        output = model(inputs.unsqueeze(0).to(device)).cpu()  # 1 x 5 x grid x grid
     grid = output.shape[-1]
-    probability, best = output[0].flatten().softmax(dim=0).max(dim=0)
-    row, column = divmod(best.item(), grid)
-    dx, dy, width, height = output[1:, row, column].tolist()  # read at the best cell
+    best = network_to_labels(output)[0]  # best cell and its box, as read in testing
+    probability = output[0, 0].flatten().softmax(dim=0).max().item()
+    row, column = divmod(best.N, grid)
 
     left, top, side = window
     cell = side / grid  # frame pixels per cell; dx, dy, width, height count in cells
-    center_x = left + (column + dx) * cell
-    center_y = top + (row + dy) * cell
-    half_width, half_height = width * cell / 2, height * cell / 2
+    center_x = left + (column + best.dx) * cell
+    center_y = top + (row + best.dy) * cell
+    half_width, half_height = best.width * cell / 2, best.height * cell / 2
     box = (
         center_x - half_width,
         center_y - half_height,
         center_x + half_width,
         center_y + half_height,
     )
-    return probability.item(), box
+    return probability, box
 
 
 def watch(camera, model, device, cutoff, known):

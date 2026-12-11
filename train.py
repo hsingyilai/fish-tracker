@@ -3,9 +3,10 @@
     python train.py 20261127_09 20261127_1   # video names, or how they start
 
 For every labeled frame of those videos: cut a square around the tank and shrink
-it to --size pixels (crop_by_tank in imag_tools.py, from the video's checked
-corners), and move the fish label to match. Then train on those pictures. Nothing is held out; to find out how good
-the model is, run evaluate.py on other videos.
+it to --size pixels, and move the fish label to match (load_fish in
+imag_tools.py, from the video's checked corners). Then train on those pictures.
+Nothing is held out; to find out how good the model is, run evaluate.py on other
+videos.
 """
 
 import argparse
@@ -16,10 +17,11 @@ from pathlib import Path
 
 import cv2
 
-from imag_tools import EXTRA_MARGIN_RATIO, crop_by_tank
+from imag_tools import EXTRA_MARGIN_RATIO, load_fish
 from tank import DATA_DIR, tank_label_for
 
 CROP_MARGIN = 1 + 2 * EXTRA_MARGIN_RATIO  # the square crop_by_tank cuts, per tank
+GRID = 40  # imag_tools writes a box as a cell plus offsets; any grid gives the same label
 DATASET_DIR = DATA_DIR / "dataset"  # rebuilt on every run
 MODEL_DIR = DATA_DIR / "models"
 RUNS_DIR = DATA_DIR / "runs"
@@ -85,21 +87,19 @@ def crop_settings(model_path):
     return json.loads(info.read_text())
 
 
-def crop_label(text, window, width, height, name):
-    """Fish label lines rewritten as fractions of the cropped square."""
-    left, top, side = window
-    lines = []
-    for line in text.splitlines():
-        _, cx, cy, w, h = map(float, line.split())
-        x1 = max(((cx - w / 2) * width - left) / side, 0)
-        x2 = min(((cx + w / 2) * width - left) / side, 1)
-        y1 = max(((cy - h / 2) * height - top) / side, 0)
-        y2 = min(((cy + h / 2) * height - top) / side, 1)
-        if x2 <= x1 or y2 <= y1:
-            raise SystemExit(f"{name}: the fish is outside the crop. Check its tank corners.")
-        lines.append(f"0 {(x1 + x2) / 2:.6f} {(y1 + y2) / 2:.6f} "
-                     f"{x2 - x1:.6f} {y2 - y1:.6f}\n")
-    return "".join(lines)
+def yolo_label(label, grid, name):
+    """The fish label of load_fish (a LabelOnGrid) as a line of YOLO text, in
+    fractions of the cropped square; "" when there is no fish."""
+    if label.N == -1:
+        return ""
+    row, column = divmod(label.N, grid)
+    cx, cy = (column + label.dx) / grid, (row + label.dy) / grid
+    w, h = label.width / grid, label.height / grid
+    x1, x2 = max(cx - w / 2, 0), min(cx + w / 2, 1)
+    y1, y2 = max(cy - h / 2, 0), min(cy + h / 2, 1)
+    if x2 <= x1 or y2 <= y1:
+        raise SystemExit(f"{name}: the fish is outside the crop. Check its tank corners.")
+    return f"0 {(x1 + x2) / 2:.6f} {(y1 + y2) / 2:.6f} {x2 - x1:.6f} {y2 - y1:.6f}\n"
 
 
 def prepare_dataset(videos, size):
@@ -112,13 +112,14 @@ def prepare_dataset(videos, size):
 
     total = with_fish = 0
     for video, images in videos.items():
+        pictures = load_fish([video], size, GRID)  # crops and labels, in the order of images
+        if len(pictures) != len(images):
+            raise SystemExit(
+                f"{video}: {len(images)} labeled images, but load_fish gave {len(pictures)}."
+            )
         fish = 0
-        for path in images:
-            height, width = cv2.imread(str(path)).shape[:2]  # for moving the label
-            picture, (top, _, left, right) = crop_by_tank(path.stem, size)
-            window = (left, top, right - left)
-            text = crop_label(label_for(path).read_text(), window, width, height,
-                              path.name)
+        for path, (picture, label) in zip(images, pictures):
+            text = yolo_label(label, GRID, path.name)
             cv2.imwrite(str(image_dir / f"{path.stem}.png"), picture)
             (label_dir / f"{path.stem}.txt").write_text(text)
             fish += bool(text)

@@ -4,12 +4,13 @@
     python evaluate.py 20261126_105333   # one video
     python evaluate.py 20261126 --model data/runs/fish/weights/best.pt
 
-Each frame is cropped around the tank as in training (crop_by_tank in
-imag_tools.py), and the model's box is moved back onto the full frame. Models
-trained on another crop, such as those from before train.py used crop_by_tank,
-are refused. The fish counts as found if that box overlaps
-yours by half or more. Add --save-mistakes to keep pictures of what the model got
-wrong, with your label in green and its box in red.
+Each frame is cropped around the tank and labeled by load_fish in imag_tools.py,
+as in training. The model's box on that crop is scored with overlap() from the
+same file, the rule the heatmap network is scored with: the fish counts as found
+if the box overlaps your label by half or more (IoU). Models trained on another
+crop, such as those from before train.py used crop_by_tank, are refused. Add
+--save-mistakes to keep pictures of what the model got wrong (the crop it saw),
+with your label in green and its box in red.
 """
 
 import argparse
@@ -19,17 +20,17 @@ from pathlib import Path
 
 import cv2
 
-from imag_tools import crop_by_tank
-from tank import to_full_frame
+from imag_tools import LabelOnGrid, load_fish, overlap
 from train import (
     CROP_MARGIN,
     RUNS_DIR,
     TRAINED_ON,
     crop_settings,
-    label_for,
     labeled_images,
     newest_model,
 )
+
+GRID = 40  # imag_tools writes a box as a cell plus offsets; any grid gives the same score
 
 OUTCOMES = ("found", "missed", "off_target", "quiet", "false_box")
 MISTAKES = ("missed", "off_target", "false_box")
@@ -46,35 +47,34 @@ def trained_videos(model_path):
     return set(listing.read_text().splitlines())
 
 
-def read_boxes(label, width, height):
-    boxes = []
-    for line in label.read_text().splitlines():
-        _, cx, cy, w, h = map(float, line.split())
-        boxes.append(
-            (
-                (cx - w / 2) * width,
-                (cy - h / 2) * height,
-                (cx + w / 2) * width,
-                (cy + h / 2) * height,
-            )
-        )
-    return boxes
+def box_to_label(box, size, grid):
+    """A (left, top, right, bottom) box on the crop, as the LabelOnGrid that overlap() compares."""
+    left, top, right, bottom = (value * grid / size for value in box)  # in cells
+    x, y = (left + right) / 2, (top + bottom) / 2
+    column = min(max(int(x), 0), grid - 1)
+    row = min(max(int(y), 0), grid - 1)
+    return LabelOnGrid(grid * row + column, x - column, y - row, right - left, bottom - top)
 
 
-def overlap(a, b):
-    """Intersection over union of two (left, top, right, bottom) boxes."""
-    width = max(0, min(a[2], b[2]) - max(a[0], b[0]))
-    height = max(0, min(a[3], b[3]) - max(a[1], b[1]))
-    inter = width * height
-    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
-    return inter / union if union > 0 else 0.0
+def label_to_box(label, size, grid):
+    """A LabelOnGrid as a (left, top, right, bottom) box in the pixels of the crop."""
+    cell = size / grid
+    row, column = divmod(label.N, grid)
+    center_x, center_y = (column + label.dx) * cell, (row + label.dy) * cell
+    half_width, half_height = label.width * cell / 2, label.height * cell / 2
+    return (
+        center_x - half_width,
+        center_y - half_height,
+        center_x + half_width,
+        center_y + half_height,
+    )
 
 
-def judge(truths, guesses):
-    """What happened on one image: a box counts if it overlaps by half or more."""
-    if not truths:
+def judge(truth, guesses, size, grid):
+    """What happened on one image: a box counts if it overlaps the label by half or more."""
+    if truth.N == -1:
         return "false_box" if guesses else "quiet"
-    if any(overlap(g, t) >= 0.5 for g in guesses for t in truths):
+    if any(overlap(guess, truth, size, grid) for guess in guesses):
         return "found"
     return "off_target" if guesses else "missed"
 
@@ -120,6 +120,7 @@ def main():
             f"{model_path} was trained on a {crop['margin']} crop, but crop_by_tank "
             f"cuts {CROP_MARGIN}. Train a new model with train.py."
         )
+    size = crop["size"]
     videos = labeled_images(args.videos)
     used = sorted(set(videos) & trained_videos(model_path))
     if used:
@@ -139,25 +140,26 @@ def main():
 
     for name, images in videos.items():
         counts = dict.fromkeys(OUTCOMES, 0)
-        for path in images:
-            image = cv2.imread(str(path))
-            height, width = image.shape[:2]
-            truths = read_boxes(label_for(path), width, height)
-            picture, (top, _, left, right) = crop_by_tank(path.stem, crop["size"])
-            window = (left, top, right - left)
+        pictures = load_fish([name], size, GRID)  # crops and labels, in the order of images
+        if len(pictures) != len(images):
+            raise SystemExit(
+                f"{name}: {len(images)} labeled images, but load_fish gave {len(pictures)}."
+            )
+        for path, (picture, truth) in zip(images, pictures):
             found = model.predict(
                 picture,
-                imgsz=crop["size"],
+                imgsz=size,
                 conf=args.conf,
                 max_det=1,
                 verbose=False,
             )[0].boxes.xyxy.tolist()
-            guesses = [to_full_frame(box, window, crop["size"]) for box in found]
-            outcome = judge(truths, guesses)
+            guesses = [box_to_label(box, size, GRID) for box in found]
+            outcome = judge(truth, guesses, size, GRID)
             counts[outcome] += 1
             if args.save_mistakes and outcome in MISTAKES:
+                truths = [label_to_box(truth, size, GRID)] if truth.N != -1 else []
                 save_mistake(
-                    mistake_dir / f"{outcome}_{path.name}", image, truths, guesses
+                    mistake_dir / f"{outcome}_{path.name}", picture.copy(), truths, found
                 )
         report(name, counts)
         for key in OUTCOMES:

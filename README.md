@@ -118,9 +118,10 @@ Score the model on videos it was not trained on:
     .venv\Scripts\python evaluate.py 20261126
 
 It refuses videos used in training, and models trained on another crop. A fish
-counts as found if the box overlaps
-your label by half or more. Add `--save-mistakes` to keep pictures of what the
-model got wrong under `data/runs/eval/`.
+counts as found if the box overlaps your label by half or more, scored with the
+same `overlap` in `imag_tools.py` that scores the own network. Add
+`--save-mistakes` to keep pictures of what the model got wrong under
+`data/runs/eval/`: the crop the model saw, your label in green, its box in red.
 
 Show the camera with the newest model's box drawn on it (q quits, t finds the
 tank again):
