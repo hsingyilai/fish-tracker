@@ -6,6 +6,7 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 import numpy as np
+import matplotlib.pyplot as plt
 from heatmap_box import (
     make_model,
     MODEL_FILE,
@@ -76,6 +77,17 @@ test_img = test_img.to(device)
 loader = DataLoader(TensorDataset(images, probs, boxes), batch_size=16, shuffle=True)
 optimizer = torch.optim.SGD(model.parameters(), lr=0.03)
 
+
+# for plotting
+N_match_list = []
+N_miss_list = []
+N_off_list = []
+N_false_list = []
+loss_grid_list = []
+loss_dxdy_list = []
+loss_wh_list = []
+epochs = []
+
 for epoch in range(1, 301):
     if epoch == 71:
         optimizer.param_groups[0]["lr"] = 0.003  # smaller steps to settle
@@ -122,7 +134,7 @@ for epoch in range(1, 301):
             * b_has_fish
         ).sum() / b_n_fish
 
-        loss = loss_grid + loss_dxdy + loss_wh
+        loss = loss_grid + loss_dxdy + 0.1 * loss_wh
 
         optimizer.zero_grad()
         loss.backward()
@@ -139,6 +151,10 @@ for epoch in range(1, 301):
             f"average loss_dxdy {total_dxdy / total_n_fish:.3f}",
             f"average loss_wh {total_wh / total_n_fish:.3f}",
         )
+
+        loss_grid_list.append(total_grid / len(img_list))
+        loss_dxdy_list.append(total_dxdy / total_n_fish)
+        loss_wh_list.append(total_wh / total_n_fish)
 
         # testing
         with torch.no_grad():  # only asking, so no recording
@@ -175,7 +191,36 @@ for epoch in range(1, 301):
             f"; false box in {N_false} of {len(no_fish) - N_has_fish} without fish.",
         )
 
+        epochs.append(epoch)
+        N_match_list.append(N_match)
+        N_miss_list.append(N_miss)
+        N_off_list.append(N_off)
+        N_false_list.append(N_false)
+
 
 MODEL_FILE.parent.mkdir(exist_ok=True)  # make the folder if it is not there yet
 torch.save(model.state_dict(), MODEL_FILE)  # the weights only, not the code
 print(f"saved {MODEL_FILE}")
+
+_, axis = plt.subplots(5, 1)
+axis[0].plot(epochs, N_match_list, label="match")
+axis[0].plot(epochs, N_miss_list, label="missed")
+axis[0].plot(epochs, N_off_list, label="off target")
+axis[0].set_ylabel("Number of pictures")
+axis[0].legend()
+
+axis[1].plot(epochs, N_false_list)
+axis[1].set_ylabel("Box on pictures without fish")
+
+axis[2].plot(epochs, loss_grid_list)
+axis[2].set_ylabel("grid loss")
+
+axis[3].plot(epochs, loss_dxdy_list)
+axis[3].set_ylabel("dxdy loss")
+
+axis[4].plot(epochs, loss_wh_list)
+axis[4].set_ylabel("wh loss")
+
+axis[4].set_xlabel("epoch")
+
+plt.show()
