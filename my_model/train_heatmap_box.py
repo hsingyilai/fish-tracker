@@ -6,11 +6,19 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 import numpy as np
-from heatmap_box import make_model, MODEL_FILE, SIZE, GRID, prob_target
+from heatmap_box import (
+    make_model,
+    MODEL_FILE,
+    SIZE,
+    GRID,
+    prob_target,
+    CUTOFF,
+    network_to_labels,
+)
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from imag_tools import load_fish
+from imag_tools import load_fish, overlap
 
 
 # control the initial random parameters, GPU rounding can still give different results
@@ -18,7 +26,7 @@ torch.manual_seed(0)
 
 model = make_model()
 
-
+# name of videos for training or how they start
 train_videos = [
     "202611",
     "20261201",
@@ -26,27 +34,44 @@ train_videos = [
     "20261203",
     "20261204",
     "20261205",
-]  # name of videos for training or how they start
+]
+
+# names of videos used for testing, or how they start.
+test_videos = [
+    "20261209",
+    "20261210",
+]
+
 
 img_target_list = load_fish(train_videos, SIZE, GRID)
-
-# Remove those without fish
-# img_target_list = [
-#     img_tar for img_tar in img_target_list if img_tar.label_on_grid.N > -1
-# ]
-
 print(f"{len(img_target_list)} pictures for training.")
 
 img_list = [img_target.scal_img for img_target in img_target_list]
 target_list = [prob_target(img_target) for img_target in img_target_list]
+
+test_list = load_fish(test_videos, SIZE, GRID)
+print(f"{len(test_list)} pictures for testing.")
+
+test_img_list = [img_target.scal_img for img_target in test_list]
+test_tar_list = [img_target.label_on_grid for img_target in test_list]
+
+N_has_fish = sum(
+    t.N != -1 for t in test_tar_list
+)  # count how many test pictures has fish
 
 # stack the list into an array with one more dimension, then reorder to images, channels, height, width
 images = torch.from_numpy(np.stack(img_list)).permute(0, 3, 1, 2).float() / 255
 probs = torch.from_numpy(np.stack([t.prob for t in target_list]))
 boxes = torch.tensor([[t.dx, t.dy, t.width, t.height] for t in target_list])
 
+
+test_img = torch.from_numpy(np.stack(test_img_list)).permute(0, 3, 1, 2).float() / 255
+
+
 device = "cuda" if torch.cuda.is_available() else "cpu"
 model = model.to(device)
+test_img = test_img.to(device)
+
 
 loader = DataLoader(TensorDataset(images, probs, boxes), batch_size=16, shuffle=True)
 optimizer = torch.optim.SGD(model.parameters(), lr=0.03)
@@ -113,6 +138,41 @@ for epoch in range(1, 301):
             f"average loss_grid {total_grid / len(img_list):.3f}",
             f"average loss_dxdy {total_dxdy / total_n_fish:.3f}",
             f"average loss_wh {total_wh / total_n_fish:.3f}",
+        )
+
+        # testing
+        with torch.no_grad():  # only asking, so no recording
+            out = model(
+                test_img
+            ).cpu()  # run images through the network and move results to cpu
+
+        out_labels = network_to_labels(out)
+        max_probs = out[:, 0, :, :].flatten(1).softmax(dim=1).max(dim=1).values
+
+        N_match = 0  # number with IoU >=0.5
+        N_off = 0  # number with IoU < 0.5
+        N_miss = 0  # number that think there's no fish
+        N_false = 0  # number of false boxes in frames without fish
+
+        no_fish = (max_probs < CUTOFF).tolist()  # list of true/false
+
+        for out_label, tar_label, said_no_fish in zip(
+            out_labels, test_tar_list, no_fish
+        ):
+            if tar_label.N == -1:  # no fish in frame
+                if not said_no_fish:
+                    N_false += 1
+            else:
+                if said_no_fish:
+                    N_miss += 1
+                elif overlap(out_label, tar_label, SIZE, GRID):
+                    N_match += 1
+                else:
+                    N_off += 1
+
+        print(
+            f"Fish found in {N_match} of {N_has_fish} ({N_miss} missed, {N_off} off target)",
+            f"; false box in {N_false} of {len(no_fish) - N_has_fish} without fish.",
         )
 
 
