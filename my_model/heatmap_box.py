@@ -17,6 +17,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from imag_tools import LabelOnGrid, ImageTarget
 
 MODEL_FILE = Path(__file__).resolve().parent / "my_model_data" / "heatmap_box.pt"
+OLD_MODEL_FILE = (
+    Path(__file__).resolve().parent / "my_model_data" / "heatmap_box_old.pt"
+)
+CONTROL_MODEL_FILE = (
+    Path(__file__).resolve().parent / "my_model_data" / "heatmap_box_control.pt"
+)
 
 SIZE = 320  # crop and shrink the image to size x size
 GRID = 40  # the final output is grid x grid
@@ -33,12 +39,34 @@ def block(channels_in, channels_out):
     )
 
 
-def make_model():
+def make_old_model():
     return nn.Sequential(
         block(3, 16),  # 320x320 -> 160x160
         block(16, 32),  # 160x160 -> 80x80
         block(32, 64),  # 80x80 -> 40x40, need to match the size of the grid
         nn.Conv2d(64, 5, kernel_size=1),
+    )
+
+
+def make_model():
+    return nn.Sequential(
+        block(3, 16),  # 320x320 -> 160x160
+        block(16, 32),  # 160x160 -> 80x80
+        block(32, 64),  # 80x80 -> 40x40, need to match the size of the grid
+        nn.Conv2d(64, 64, kernel_size=3, padding=1),
+        nn.ReLU(),
+        nn.Conv2d(64, 5, kernel_size=1),
+    )
+
+
+def make_control_model():
+    return nn.Sequential(
+        block(3, 16),  # 320x320 -> 160x160
+        block(16, 32),  # 160x160 -> 80x80
+        block(32, 64),  # 80x80 -> 40x40, need to match the size of the grid
+        nn.Conv2d(64, 532, kernel_size=1),
+        nn.ReLU(),
+        nn.Conv2d(532, 5, kernel_size=1),
     )
 
 
