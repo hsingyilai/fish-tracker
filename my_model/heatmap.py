@@ -16,13 +16,9 @@ from typing import NamedTuple
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from imag_tools import LabelOnGrid, ImageTarget
 
-MODEL_FILE = Path(__file__).resolve().parent / "my_model_data" / "heatmap_box.pt"
-TEST_MODEL_FILE = (
-    Path(__file__).resolve().parent / "my_model_data" / "heatmap_box_3_more_layer.pt"
-)
-CONTROL_MODEL_FILE = (
-    Path(__file__).resolve().parent / "my_model_data" / "heatmap_box_2_more_layer.pt"
-)
+MODEL_FILE = Path(__file__).resolve().parent / "my_model_data" / "heatmap.pt"
+TEST_MODEL_FILE = Path(__file__).resolve().parent / "my_model_data" / "heatmap1.pt"
+CONTROL_MODEL_FILE = Path(__file__).resolve().parent / "my_model_data" / "heatmap0.pt"
 
 SIZE = 320  # crop and shrink the image to size x size
 GRID = 40  # the final output is grid x grid
@@ -82,6 +78,8 @@ def make_control_model():
         block(8, 16, 2),
         block(16, 32, 2),
         nn.Conv2d(32, 64, kernel_size=3, padding=1),
+        nn.ReLU(),
+        nn.Conv2d(64, 64, kernel_size=3, padding=1),
         nn.ReLU(),
         nn.Conv2d(64, 32, kernel_size=3, padding=1),
         nn.ReLU(),

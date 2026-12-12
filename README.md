@@ -69,7 +69,7 @@ Ultralytics is licensed under AGPL-3.0.
 ## Collect data
 
     .venv\Scripts\python record.py --preview
-    .venv\Scripts\python record.py --clips 7 --every 3600
+    .venv\Scripts\python record.py --clips 6 --every 3600
     .venv\Scripts\python extract_frames.py --interval 4
 
 Videos from a phone can be copied into `data/videos/` instead.
@@ -145,7 +145,7 @@ Training can use pictures with and without a fish. The scores get cross-entropy
 over the 1600 cells: a picture with a fish has probability 1 at the labeled cell,
 and one without has 1/1600 everywhere, so the network learns to stay unsure when
 there is nothing to find. The four box numbers get squared errors at the labeled
-cell only, and only for pictures with a fish. `train_heatmap_box.py` currently
+cell only, and only for pictures with a fish. `train_heatmap.py` currently
 drops the pictures without a fish (the lines under "Remove those without fish");
 delete those lines to train with them. SGD, batches of 16, 300 epochs, learning
 rate 0.03 and then 0.003 after epoch 70. The pictures and answers come from
@@ -154,8 +154,8 @@ rate 0.03 and then 0.003 after epoch 70. The pictures and answers come from
 Train it, score it, then show the camera with its box (q quits, t finds the tank
 again), from the project folder:
 
-    .venv\Scripts\python my_model\train_heatmap_box.py
-    .venv\Scripts\python my_model\test_heatmap_box.py
+    .venv\Scripts\python my_model\train_heatmap.py
+    .venv\Scripts\python my_model\test_heatmap.py
     .venv\Scripts\python my_live_box.py
 
 The days are set near the top of the training and test scripts (`train_videos`,
@@ -166,7 +166,7 @@ your label with IoU at least 0.5), off target (it does not), or missed ("no fish
 below). For a picture without a fish it counts a false box when the network does
 not say "no fish".
 
-The weights are saved in `my_model/my_model_data/heatmap_box.pt`, which is not
+The weights are saved in `my_model/my_model_data/heatmap.pt`, which is not
 in git; training again replaces them. The test script also loads
 `heatmap_box_fish_only.pt` from the same folder, a network trained on pictures
 with a fish only, and draws it as the dashed lines. Training does not write that
@@ -196,9 +196,9 @@ first.
 | `tank.py` | Shared tank matching and cropping; not run directly |
 | `imag_tools.py` | Crop around the tank and turn labels into grid answers |
 | `my_live_box.py` | Live view with the own network |
-| `my_model/heatmap_box.py` | The own network's design |
-| `my_model/train_heatmap_box.py` | Train it and save the weights |
-| `my_model/test_heatmap_box.py` | Score it on the test dates |
+| `my_model/heatmap.py` | The own network's design |
+| `my_model/train_heatmap.py` | Train it and save the weights |
+| `my_model/test_heatmap.py` | Score it on the test dates |
 
 Everything under `data/` stays on your computer and is not in git:
 

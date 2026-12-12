@@ -3,7 +3,7 @@
     python my_live_box.py                # press q to quit
     python my_live_box.py --cutoff 0.6   # be stricter
 
-Works like live.py, but with the network from my_model/heatmap_box.py. The fish is
+Works like live.py, but with the network from my_model/heatmap.py. The fish is
 shown only when the softmax probability of the network's best cell reaches CUTOFF
 (set below in this file, or pass --cutoff). The box comes from the other
 four channels, read at that cell. The tank is found at the start; press t to find it again if the
@@ -21,7 +21,7 @@ import torch
 import record
 from imag_tools import EXTRA_MARGIN_RATIO
 from live import GRAY, GREEN, YELLOW, find_tank, write
-from my_model.heatmap_box import MODEL_FILE, SIZE, make_model, network_to_labels
+from my_model.heatmap import MODEL_FILE, SIZE, make_model, network_to_labels
 from tank import crop_image, crop_window, references
 
 CUTOFF = 0.4  # show the fish only when the best cell's probability reaches this
@@ -115,7 +115,7 @@ def main():
 
     if not args.model.exists():
         raise SystemExit(
-            f"No model at {args.model}. Run my_model/train_heatmap_box.py first."
+            f"No model at {args.model}. Run my_model/train_heatmap.py first."
         )
     known = references()
     if not known:
@@ -127,8 +127,8 @@ def main():
         model.load_state_dict(torch.load(args.model, map_location=device))
     except RuntimeError:
         raise SystemExit(
-            f"{args.model} does not fit the network in my_model/heatmap_box.py. "
-            "Train it again with my_model/train_heatmap_box.py."
+            f"{args.model} does not fit the network in my_model/heatmap.py. "
+            "Train it again with my_model/train_heatmap.py."
         )
     model = model.to(device).eval()
     print(f"Using {args.model} on {device}, cutoff {args.cutoff}")

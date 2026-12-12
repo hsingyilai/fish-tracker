@@ -1,4 +1,4 @@
-"""Train the model in heatmap_box.py"""
+"""Train the model in heatmap.py"""
 
 from pathlib import Path
 
@@ -7,7 +7,7 @@ from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 import numpy as np
 import matplotlib.pyplot as plt
-from heatmap_box import (
+from heatmap import (
     make_model,
     MODEL_FILE,
     SIZE,
@@ -23,7 +23,7 @@ from imag_tools import load_fish, overlap
 
 
 # control the initial random parameters, GPU rounding can still give different results
-torch.manual_seed(0)
+torch.manual_seed(1)
 
 model = make_model()
 

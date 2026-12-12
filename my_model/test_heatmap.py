@@ -1,4 +1,4 @@
-"""Test the trained heatmap_box model."""
+"""Test the trained heatmap model."""
 
 from pathlib import Path
 import numpy as np
@@ -7,7 +7,7 @@ import matplotlib.pyplot as plt
 import torch
 from torch import nn
 
-from heatmap_box import (
+from heatmap import (
     TEST_MODEL_FILE,
     CONTROL_MODEL_FILE,
     make_test_model,
