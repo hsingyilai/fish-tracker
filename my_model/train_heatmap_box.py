@@ -39,8 +39,8 @@ train_videos = [
     "20261203",
     "20261204",
     "20261205",
-    # "20261206",
-    # "20261207",
+    "20261206",
+    "20261207",
 ]
 
 # names of videos used for testing, or how they start.

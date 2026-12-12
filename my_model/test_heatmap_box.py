@@ -8,9 +8,9 @@ import torch
 from torch import nn
 
 from heatmap_box import (
-    MODEL_FILE,
+    TEST_MODEL_FILE,
     CONTROL_MODEL_FILE,
-    make_model,
+    make_test_model,
     SIZE,
     GRID,
     network_to_labels,
@@ -88,15 +88,14 @@ def test_model(model: nn.Sequential, videos: list[str]) -> N_RESULTS:
     return n_results
 
 
-model = make_model()  # the same network, with random weights
+model = make_test_model()  # the same network, with random weights
 # replace them with the trained ones
-model.load_state_dict(torch.load(MODEL_FILE, map_location="cpu"))
+model.load_state_dict(torch.load(TEST_MODEL_FILE, map_location="cpu"))
 model.eval()  # testing mode; makes no difference yet, but will with some layers
 
 test_videos = [
-    "20261206",
-    "20261207",
-    "20261208",
+    "20261210",
+    "20261211",
 ]  # names of videos used for testing, or how they start.
 
 N_CUTOFF = 99  # number of cutoffs to scan
