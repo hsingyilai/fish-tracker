@@ -38,7 +38,8 @@ HELP_KEYS = [
 HELP_RULES = [
     "Box the whole fish, with tail and fins.",
     "Partly hidden: box only what you see.",
-    "Seen twice: box the front-glass view.",
+    "Seen twice (more than half in side panel):",
+    "    box the front-glass view.",
     "Only in the side panel: box that view.",
     "Split at the corner: one box for both.",
 ]

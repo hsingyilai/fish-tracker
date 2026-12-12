@@ -17,9 +17,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from imag_tools import LabelOnGrid, ImageTarget
 
 MODEL_FILE = Path(__file__).resolve().parent / "my_model_data" / "heatmap_box.pt"
-OLD_MODEL_FILE = (
-    Path(__file__).resolve().parent / "my_model_data" / "heatmap_box_old.pt"
-)
 CONTROL_MODEL_FILE = (
     Path(__file__).resolve().parent / "my_model_data" / "heatmap_box_control.pt"
 )
@@ -29,13 +26,26 @@ GRID = 40  # the final output is grid x grid
 CUTOFF = 0.4  # probability need to be higher than this to report fish
 
 
-def block(channels_in, channels_out):
+def block(channels_in, channels_out, dilation=1):
     return nn.Sequential(
         nn.Conv2d(
-            channels_in, channels_out, kernel_size=3, padding=1
-        ),  # image size unchanged
+            channels_in,
+            channels_out,
+            kernel_size=3,
+            padding=dilation,
+            dilation=dilation,
+        ),
         nn.ReLU(),
-        nn.MaxPool2d(2),  # a quarter of pixels left
+        nn.MaxPool2d(2),
+    )
+
+
+def make_dilated_blocks_model():
+    return nn.Sequential(
+        block(3, 16, 2),
+        block(16, 32, 2),
+        block(32, 64, 2),
+        nn.Conv2d(64, 5, kernel_size=1),
     )
 
 
@@ -64,9 +74,9 @@ def make_control_model():
         block(3, 16),  # 320x320 -> 160x160
         block(16, 32),  # 160x160 -> 80x80
         block(32, 64),  # 80x80 -> 40x40, need to match the size of the grid
-        nn.Conv2d(64, 532, kernel_size=1),
+        nn.Conv2d(64, 64, kernel_size=3, dilation=2, padding=2),
         nn.ReLU(),
-        nn.Conv2d(532, 5, kernel_size=1),
+        nn.Conv2d(64, 5, kernel_size=1),
     )
 
 

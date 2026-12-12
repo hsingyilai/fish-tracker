@@ -69,7 +69,7 @@ Ultralytics is licensed under AGPL-3.0.
 ## Collect data
 
     .venv\Scripts\python record.py --preview
-    .venv\Scripts\python record.py --clips 10 --every 3600
+    .venv\Scripts\python record.py --clips 7 --every 3600
     .venv\Scripts\python extract_frames.py --interval 4
 
 Videos from a phone can be copied into `data/videos/` instead.

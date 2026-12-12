@@ -8,8 +8,8 @@ from torch.utils.data import DataLoader, TensorDataset
 import numpy as np
 import matplotlib.pyplot as plt
 from heatmap_box import (
-    make_control_model,
-    CONTROL_MODEL_FILE,
+    make_dilated_blocks_model,
+    MODEL_FILE,
     SIZE,
     GRID,
     prob_target,
@@ -25,7 +25,7 @@ from imag_tools import load_fish, overlap
 # control the initial random parameters, GPU rounding can still give different results
 torch.manual_seed(0)
 
-model = make_control_model()
+model = make_dilated_blocks_model()
 
 # name of videos for training or how they start
 train_videos = [
@@ -198,9 +198,9 @@ for epoch in range(1, 301):
         N_false_list.append(N_false)
 
 
-CONTROL_MODEL_FILE.parent.mkdir(exist_ok=True)  # make the folder if it is not there yet
-torch.save(model.state_dict(), CONTROL_MODEL_FILE)  # the weights only, not the code
-print(f"saved {CONTROL_MODEL_FILE}")
+MODEL_FILE.parent.mkdir(exist_ok=True)  # make the folder if it is not there yet
+torch.save(model.state_dict(), MODEL_FILE)  # the weights only, not the code
+print(f"saved {MODEL_FILE}")
 
 _, axis = plt.subplots(5, 1)
 axis[0].plot(epochs, N_match_list, label="match")
