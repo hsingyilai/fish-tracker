@@ -23,24 +23,30 @@ from imag_tools import load_fish, overlap
 
 
 # control the initial random parameters, GPU rounding can still give different results
-torch.manual_seed(1)
+torch.manual_seed(0)
 
 model = make_model()
 
 # name of videos for training or how they start
 train_videos = [
-    "202611",
+    "20261126",
+    "20261127",
+    "20261128",
+    "20261129",
+    "20261130",
     "20261201",
     "20261202",
     "20261203",
     "20261204",
     "20261205",
+    # "20261206",
+    # "20261207",
 ]
 
 # names of videos used for testing, or how they start.
 test_videos = [
+    "20261208",
     "20261209",
-    "20261210",
 ]
 
 
@@ -88,7 +94,7 @@ loss_dxdy_list = []
 loss_wh_list = []
 epochs = []
 
-for epoch in range(1, 301):
+for epoch in range(1, 201):
     if epoch == 71:
         optimizer.param_groups[0]["lr"] = 0.003  # smaller steps to settle
 
