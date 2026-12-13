@@ -17,15 +17,36 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from imag_tools import LabelOnGrid, ImageTarget
 
 MODEL_FILE = Path(__file__).resolve().parent / "my_model_data" / "heatmap.pt"
-TEST_MODEL_FILE = Path(__file__).resolve().parent / "my_model_data" / "heatmap1.pt"
-CONTROL_MODEL_FILE = Path(__file__).resolve().parent / "my_model_data" / "heatmap0.pt"
+TEST_MODEL_FILE = Path(__file__).resolve().parent / "my_model_data" / "heatmap_t0.pt"
+CONTROL_MODEL_FILE = Path(__file__).resolve().parent / "my_model_data" / "heatmap_c0.pt"
 
 SIZE = 320  # crop and shrink the image to size x size
 GRID = 40  # the final output is grid x grid
 CUTOFF = 0.4  # probability need to be higher than this to report fish
 
 
-def block(channels_in, channels_out, dilation=1):
+class AddPosition(nn.Module):
+    """Append two channels to a N x C x H x W tensor: the x and y position of every
+    cell, from -1 (left, top) to +1 (right, bottom). Output is N x (C+2) x H x W."""
+
+    def forward(self, img):
+        """img can be the output from a layer, not just the initial image"""
+        n_batch, _, h, w = img.shape
+        ys = (
+            torch.linspace(-1, 1, h, device=img.device)
+            .view(1, 1, h, 1)  # turn into column
+            .expand(n_batch, 1, h, w)  # repeat across the width and the batch
+        )
+        xs = (
+            torch.linspace(-1, 1, w, device=img.device)
+            .view(1, 1, 1, w)  # turn into row
+            .expand(n_batch, 1, h, w)  # repeat across the width and the batch
+        )
+        return torch.cat([img, xs, ys], dim=1)
+
+
+def pool_block(channels_in, channels_out, dilation=1):
+    """convolution, relu then pool"""
     return nn.Sequential(
         nn.Conv2d(
             channels_in,
@@ -39,50 +60,58 @@ def block(channels_in, channels_out, dilation=1):
     )
 
 
+def stride_2_block(channels_in, channels_out):
+    """convolution then relu, reduce size by half"""
+    return nn.Sequential(
+        nn.Conv2d(
+            channels_in, channels_out, kernel_size=3, padding=1, stride=2
+        ),  # size -> size/2
+        nn.ReLU(),
+    )
+
+
+def const_size_block(channels_in, channels_out):
+    """convolution then relu without changing size"""
+    return nn.Sequential(
+        nn.Conv2d(channels_in, channels_out, kernel_size=3, padding=1),
+        nn.ReLU(),
+    )
+
+
 def make_model():
     return nn.Sequential(
-        nn.Conv2d(3, 8, kernel_size=3, padding=1, stride=2),
-        nn.ReLU(),
-        block(8, 16, 2),
-        block(16, 32, 2),
-        nn.Conv2d(32, 64, kernel_size=3, padding=1),
-        nn.ReLU(),
-        nn.Conv2d(64, 64, kernel_size=3, padding=1),
-        nn.ReLU(),
-        nn.Conv2d(64, 32, kernel_size=3, padding=1),
-        nn.ReLU(),
+        stride_2_block(3, 8),  # size -> size/2
+        pool_block(8, 16, 2),  # size -> size/2
+        pool_block(16, 32, 2),  # size -> size/2
+        AddPosition(),  # add two more channels, x and y positions
+        const_size_block(34, 64),
+        const_size_block(64, 64),
+        const_size_block(64, 32),
         nn.Conv2d(32, 5, kernel_size=1),
     )
 
 
 def make_test_model():
     return nn.Sequential(
-        nn.Conv2d(3, 8, kernel_size=3, padding=1, stride=2),
-        nn.ReLU(),
-        block(8, 16, 2),
-        block(16, 32, 2),
-        nn.Conv2d(32, 64, kernel_size=3, padding=1),
-        nn.ReLU(),
-        nn.Conv2d(64, 64, kernel_size=3, padding=1),
-        nn.ReLU(),
-        nn.Conv2d(64, 32, kernel_size=3, padding=1),
-        nn.ReLU(),
+        stride_2_block(3, 8),  # size -> size/2
+        pool_block(8, 16, 2),  # size -> size/2
+        pool_block(16, 32, 2),  # size -> size/2
+        AddPosition(),  # add two more channels, x and y positions
+        const_size_block(34, 64),
+        const_size_block(64, 64),
+        const_size_block(64, 32),
         nn.Conv2d(32, 5, kernel_size=1),
     )
 
 
 def make_control_model():
     return nn.Sequential(
-        nn.Conv2d(3, 8, kernel_size=3, padding=1, stride=2),
-        nn.ReLU(),
-        block(8, 16, 2),
-        block(16, 32, 2),
-        nn.Conv2d(32, 64, kernel_size=3, padding=1),
-        nn.ReLU(),
-        nn.Conv2d(64, 64, kernel_size=3, padding=1),
-        nn.ReLU(),
-        nn.Conv2d(64, 32, kernel_size=3, padding=1),
-        nn.ReLU(),
+        stride_2_block(3, 8),  # size -> size/2
+        pool_block(8, 16, 2),  # size -> size/2
+        pool_block(16, 32, 2),  # size -> size/2
+        const_size_block(32, 64),
+        const_size_block(64, 64),
+        const_size_block(64, 32),
         nn.Conv2d(32, 5, kernel_size=1),
     )
 

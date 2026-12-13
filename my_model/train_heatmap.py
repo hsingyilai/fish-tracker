@@ -8,7 +8,7 @@ from torch.utils.data import DataLoader, TensorDataset
 import numpy as np
 import matplotlib.pyplot as plt
 from heatmap import (
-    make_model,
+    make_control_model,
     MODEL_FILE,
     SIZE,
     GRID,
@@ -23,9 +23,9 @@ from imag_tools import load_fish, overlap
 
 
 # control the initial random parameters, GPU rounding can still give different results
-torch.manual_seed(1)
+torch.manual_seed(0)
 
-model = make_model()
+model = make_control_model()
 
 # name of videos for training or how they start
 train_videos = [
@@ -95,6 +95,8 @@ loss_wh_list = []
 epochs = []
 
 for epoch in range(1, 201):
+    if epoch <= 10:
+        optimizer.param_groups[0]["lr"] = 0.03 * epoch / 10  # warm up
     if epoch == 71:
         optimizer.param_groups[0]["lr"] = 0.003  # smaller steps to settle
 
