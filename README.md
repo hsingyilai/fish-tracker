@@ -12,47 +12,50 @@ easiest to train and lightest on hardware, that comes close to it on this task.
 
 ## Results
 
-The first versions of both models were trained on recordings from 26 to 28
-November 2026 and tested once on 29 November, a day used neither for training nor
-for choosing settings. YOLO trained on all 630 labeled images of those three
-days, and the own network on the 429 of them with a fish.
+Both detectors were trained on the same 1,920 labeled images (26 November to 7
+December 2026) and scored on 330 images from 10 to 12 December, 249 with the fish
+and 81 without. The figures are means over six training seeds.
 
-| On 80 test images with a fish | YOLO26 nano | Own network | Fixed guess |
-|---|---|---|---|
-| Within 20 pixels | 77 (96%) | 66 (83%) | 7 (9%) |
-| Median distance, pixels | 1.5 | 4.4 | 49 |
-| Starting point | pretrained | random weights | none |
-| Parameters | about 2.5 million | 23,649 | none |
+| | Own network | YOLO26 nano |
+|---|---|---|
+| Images handled correctly | 73% | 79% |
+| Fish found | 67% | 86% |
+| False box on images without a fish | 10% | 43% |
+| Median overlap with the label (IoU) | 0.63 | 0.79 |
+| Starting point | random weights | pretrained |
+| Parameters | 81 thousand | 2.39 million |
+| Multiply-adds per image | 185 million | 656 million |
+| Weights plus largest array | 1.96 MB | 11.2 MB |
+| CPU time per image, 1 thread | 7.0 ms | 24.7 ms |
+| CPU time per image, 6 threads | 2.8 ms | 17.6 ms |
+| Training time per run, RTX 3060 | 4.5 minutes | 41 minutes |
 
-"Fixed guess" always answers the average fish position of the training images.
-Each model gives one position per image (for YOLO, the center of its surest box),
-and distances are measured on the 320-pixel tank crop.
+A fish counts as found if the box overlaps the label with IoU at least 0.5. An
+image is handled correctly if the fish is found, or if there is no fish and no
+box. Each network's "no fish" cutoff was chosen on 8 and 9 December. CPU times
+are for the network alone, on 320 x 320 pictures, one at a time.
 
 Read these with their limits:
 
-- One fish, one tank, one camera and a single test day.
-- Only images with a fish are scored, so false alarms are not compared. The own
-  network's "no fish" answer (below) was added after this comparison.
-- The own network's learning rate was chosen using 28 November; YOLO ran with its
-  default settings. YOLO also trained on images without a fish and varies its
-  pictures during training.
+- One fish, one tank, one camera and three test days.
+- The camera's angle changed before the test days, so they also test a view that
+  neither network was trained on.
+- 10 and 11 December were also used to choose the own network's design. On 12
+  December alone, which was not, 62% of images were handled correctly against
+  YOLO's 71%.
+- With each cutoff picked on the test images themselves, which is hindsight, the
+  figures are 73% and 85%. Most of YOLO's false boxes come from a cutoff that did
+  not carry over from 8 and 9 December.
+- YOLO starts from pretrained weights and trains on altered copies of the
+  pictures (shifted, scaled, flipped, recolored). The own network does neither.
 
-Since then, both models were retrained on the same days with a slightly tighter
-crop (1.10 times the tank instead of 1.15), the own network was given a box, and
-more of 29 November was labeled. With the rule of `evaluate.py` (a fish is found
-if the box overlaps the label with IoU at least 0.5):
+What changed the own network's results:
 
-| 29 November | YOLO26 nano | Own network |
-|---|---|---|
-| Fish found | 105 of 125 | 72 of 125 |
-| Missed | 14 | 24 |
-| Off target | 6 | 29 |
-| False box on images without a fish | 2 of 40 | 20 of 40 |
-| "No fish" below | confidence 0.25 | probability 0.4 |
-
-29 November had already been used to choose settings, so this is a comparison,
-not a clean test. 1 December is kept unused for the next one. The own network's
-false boxes were counted separately; its test script does not do that yet.
+- Halving the picture in the first layer and adding layers later cut the largest
+  array from 6.55 to 1.64 MB and multiply-adds from 281 to 185 million with no
+  loss in accuracy, though parameters rose from 24 to 81 thousand.
+- Giving it each cell's x and y position cut wrong images on 10 to 12 December by
+  more than a third. On 8 and 9 December it made no difference.
 
 ## Setup (PowerShell)
 
@@ -134,22 +137,26 @@ Nothing is saved. Close `record.py` and other camera apps first.
 
 ## Own network (`my_model/`)
 
-The input is the same 320-pixel tank crop. Three blocks of convolution, ReLU and
-max pooling (16, 32 and 64 channels) are followed by a 1x1 convolution that gives
-five numbers for each cell of a 40 x 40 grid: a score, then where the fish's
-center sits inside the cell (dx and dy, from 0 to 1) and the box's width and
-height, counted in cells. The highest-scoring cell is the answer, and its other
-four numbers give the box.
+The input is the same 320-pixel tank crop. The layers are:
 
-Training can use pictures with and without a fish. The scores get cross-entropy
+1. a 3x3 convolution with stride 2 (8 channels), which halves the picture;
+2. two blocks of dilated 3x3 convolution, ReLU and max pooling (16 and 32
+   channels), which bring it to 40 x 40;
+3. two added channels holding each cell's x and y position;
+4. three 3x3 convolutions (64, 64 and 32 channels);
+5. a 1x1 convolution that gives five numbers for each cell of the 40 x 40 grid.
+
+The five numbers are a score, then where the fish's center sits inside the cell
+(dx and dy, from 0 to 1) and the box's width and height, counted in cells. The
+highest-scoring cell is the answer, and its other four numbers give the box.
+
+Training uses pictures with and without a fish. The scores get cross-entropy
 over the 1600 cells: a picture with a fish has probability 1 at the labeled cell,
 and one without has 1/1600 everywhere, so the network learns to stay unsure when
 there is nothing to find. The four box numbers get squared errors at the labeled
-cell only, and only for pictures with a fish. `train_heatmap.py` currently
-drops the pictures without a fish (the lines under "Remove those without fish");
-delete those lines to train with them. SGD, batches of 16, 300 epochs, learning
-rate 0.03 and then 0.003 after epoch 70. The pictures and answers come from
-`load_fish` in `imag_tools.py`.
+cell only, and only for pictures with a fish. SGD, batches of 16, 200 epochs. The
+learning rate rises to 0.03 over the first 10 epochs and drops to 0.003 at epoch
+71. The pictures and answers come from `load_fish` in `imag_tools.py`.
 
 Train it, score it, then show the camera with its box (q quits, t finds the tank
 again), from the project folder:
@@ -159,28 +166,25 @@ again), from the project folder:
     .venv\Scripts\python my_live_box.py
 
 The days are set near the top of the training and test scripts (`train_videos`,
-`test_videos`; a name like `"20261205"` picks every video that starts with it). The
-test takes all the pictures from those days, with and without a fish. For a picture
+`test_videos`; a name like `"20261205"` picks every video that starts with it).
+`train_heatmap.py` saves `my_model/my_model_data/heatmap.pt`, which
+`my_live_box.py` loads. Weights are not in git, and training again replaces them.
+Runs differ even with a fixed seed, because GPU arithmetic is not exactly
+repeatable.
+
+`test_heatmap.py` compares two saved networks, named by `TEST_MODEL_FILE` and
+`CONTROL_MODEL_FILE` in `heatmap.py`, so both files must exist. It takes all the
+pictures from the test days and scans cutoffs from 0.01 to 0.99. For a picture
 with a fish it counts, by the same rule as `evaluate.py`, found (the box overlaps
 your label with IoU at least 0.5), off target (it does not), or missed ("no fish",
 below). For a picture without a fish it counts a false box when the network does
 not say "no fish".
 
-The weights are saved in `my_model/my_model_data/heatmap.pt`, which is not
-in git; training again replaces them. The test script also loads
-`heatmap_box_fish_only.pt` from the same folder, a network trained on pictures
-with a fish only, and draws it as the dashed lines. Training does not write that
-file. Runs differ even with a fixed seed, because GPU arithmetic is not exactly
-repeatable.
-
 **"No fish":** the answer is "no fish" when the probability of the best cell is
 below a cutoff, 0.4 by default: change `CUTOFF` in `my_live_box.py`, or pass
-`--cutoff` to the live view. The test script has no single cutoff: it scans from
-0.01 to 0.99 and plots the errors at each one.
-This needs no extra training. The 0.4 was
-picked for an earlier score-only version by looking at 29 November, so it is not
-tuned for this network. Nothing is saved. Close `record.py` and other camera apps
-first.
+`--cutoff` to the live view. The best cutoff differs between training runs (0.15
+to 0.52 on 8 and 9 December), so check it for a newly trained network. The live
+view saves nothing. Close `record.py` and other camera apps first.
 
 ## Files
 
@@ -235,13 +239,12 @@ corner, x increases to the right and y increases downward.
 
 ## Plan
 
-Done: record and label six days (26 November to 1 December, about 1,200 images),
-test both detectors on a day they were not trained on, and give the own network a
-box.
+Done: record and label 17 days (26 November to 12 December 2026, 2,520 images),
+give the own network a box, and compare it with YOLO on days neither was trained
+on.
 
 Next:
 
-1. Check the "no fish" cutoff on a new day.
-2. Give it the frames before and after, and see whether that helps.
-3. Track position and speed.
-4. Alert on changes from normal behavior.
+1. Give it the frames before and after, and see whether that helps.
+2. Track position and speed.
+3. Alert on changes from normal behavior.

@@ -8,7 +8,7 @@ from torch.utils.data import DataLoader, TensorDataset
 import numpy as np
 import matplotlib.pyplot as plt
 from heatmap import (
-    make_control_model,
+    make_model,
     MODEL_FILE,
     SIZE,
     GRID,
@@ -25,7 +25,7 @@ from imag_tools import load_fish, overlap
 # control the initial random parameters, GPU rounding can still give different results
 torch.manual_seed(0)
 
-model = make_control_model()
+model = make_model()
 
 # name of videos for training or how they start
 train_videos = [
