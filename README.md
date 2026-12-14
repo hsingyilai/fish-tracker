@@ -13,15 +13,15 @@ easiest to train and lightest on hardware, that comes close to it on this task.
 ## Results
 
 Both detectors were trained on the same 1,920 labeled images (26 November to 7
-December 2026) and scored on 330 images from 10 to 12 December, 249 with the fish
-and 81 without. The figures are means over six training seeds.
+December 2026) and scored on 210 images from 12 and 13 December, 180 with the fish
+and 30 without. The figures are means over six training seeds.
 
 | | Own network | YOLO26 nano |
 |---|---|---|
-| Images handled correctly | 73% | 79% |
-| Fish found | 67% | 86% |
-| False box on images without a fish | 10% | 43% |
-| Median overlap with the label (IoU) | 0.63 | 0.79 |
+| Images handled correctly | 67% | 83% |
+| Fish found | 64% | 89% |
+| False box on images without a fish | 16% | 55% |
+| Median overlap with the label (IoU) | 0.60 | 0.78 |
 | Starting point | random weights | pretrained |
 | Parameters | 81 thousand | 2.39 million |
 | Multiply-adds per image | 185 million | 656 million |
@@ -32,20 +32,22 @@ and 81 without. The figures are means over six training seeds.
 
 A fish counts as found if the box overlaps the label with IoU at least 0.5. An
 image is handled correctly if the fish is found, or if there is no fish and no
-box. Each network's "no fish" cutoff was chosen on 8 and 9 December. CPU times
-are for the network alone, on 320 x 320 pictures, one at a time.
+box. Each network's "no fish" cutoff was chosen on 8 and 9 December, and the own
+network's design on 10 and 11 December, so none of those four days is scored
+here. CPU times are for the network alone, on 320 x 320 pictures, one at a time.
 
 Read these with their limits:
 
-- One fish, one tank, one camera and three test days.
-- The camera's angle changed before the test days, so they also test a view that
-  neither network was trained on.
-- 10 and 11 December were also used to choose the own network's design. On 12
-  December alone, which was not, 62% of images were handled correctly against
-  YOLO's 71%.
+- One fish, one tank, one camera and two test days. With only 30 images without a
+  fish, the false box figures are rough.
+- The two days differ a lot. Images handled correctly, own network against YOLO:
+  62% and 71% on 12 December, 71% and 92% on 13 December.
+- 12 December had been scored before the position channels were made part of the
+  training script. Only 13 December influenced no choice.
+- The camera looked at the tank from a different angle on 12 December than on the
+  training days. On 13 December the angle was close to theirs again.
 - With each cutoff picked on the test images themselves, which is hindsight, the
-  figures are 73% and 85%. Most of YOLO's false boxes come from a cutoff that did
-  not carry over from 8 and 9 December.
+  figures are 68% and 84%.
 - YOLO starts from pretrained weights and trains on altered copies of the
   pictures (shifted, scaled, flipped, recolored). The own network does neither.
 
@@ -53,9 +55,10 @@ What changed the own network's results:
 
 - Halving the picture in the first layer and adding layers later cut the largest
   array from 6.55 to 1.64 MB and multiply-adds from 281 to 185 million with no
-  loss in accuracy, though parameters rose from 24 to 81 thousand.
-- Giving it each cell's x and y position cut wrong images on 10 to 12 December by
-  more than a third. On 8 and 9 December it made no difference.
+  loss in accuracy on 10 and 11 December, though parameters rose from 24 to 81
+  thousand.
+- Giving it each cell's x and y position cut wrong images on 12 December by about
+  a quarter. On 8 and 9 December it made no difference.
 
 ## Setup (PowerShell)
 
@@ -239,7 +242,7 @@ corner, x increases to the right and y increases downward.
 
 ## Plan
 
-Done: record and label 17 days (26 November to 12 December 2026, 2,520 images),
+Done: record and label 18 days (26 November to 13 December 2026, 2,640 images),
 give the own network a box, and compare it with YOLO on days neither was trained
 on.
 
